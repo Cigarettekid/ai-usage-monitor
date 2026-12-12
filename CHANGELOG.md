@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased — planning review (2026-12-12)
+- Add Claude's independent P-004a review: recommends approval with amendments and an owner-assisted evidence spike before I-001. Design documents unchanged.
 - Refine the visual design for a minimalist appearance and smooth transitions. Add motion, reduced-motion and frame pacing checks.
 - Preserve the original package in local Git. Record owner resolutions for Q15, P02 and P09.
 - Add dated provider research, proposed design, security and performance gates, task breakdown and acceptance plan. No product release.
