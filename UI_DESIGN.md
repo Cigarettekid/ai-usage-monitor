@@ -94,4 +94,14 @@ Keep separate manual visibility, fullscreen suppression and resource mode flags.
 
 Use a distinct tick extending above and below the bar, labels and shapes alongside color, a visible focus outline, system text scaling and high-contrast system colors. Validate text contrast ≥4.5:1 and meaningful graphics ≥3:1. Try [DWM system backdrops](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type) on compatible surfaces only. DWM backdrops may render their inactive fallback on windows that never activate, which this popup never does. The I-004 spike checks this. If incompatible with the window style, OS, transparency preference or performance gate, fall back to a tinted solid surface with an explanation in settings. Never sample the desktop for blur.
 
+**P-007 proposal · provider settings (pending approval).** Settings get one section per provider.
+- **Claude:**
+  - Data sources: Status line, Claude app cache (unofficial, Q7), and Usage API, shown disabled as "Requires authorization".
+  - Refresh interval for the Usage API: 1, 3, 5 (default), 10, 15, 30 min or Manual only, with the 429 warning text from [architecture](ARCHITECTURE.md) and an extra caution on 1 and 3 min.
+  - Trust mode.
+  - A read-only status line, for example "Rate limited · next try 14:32", or "Cached · Claude app · 2 h ago".
+- **Codex:** Updates Automatic (recommended) or Manual only, the client version found, and the status line.
+
+The popup header shows a per-provider status chip: Live, Cached · age, Stale, Rate limited · until, Paused · action, Offline. Text always accompanies color. Manual refresh in the secondary menu is disabled with its reason during cooldown.
+
 Settings stay compact. Include connections and last error, the Claude trust mode (Trusted Single Account by default, Strict optional) with a plain explanation, manual plan selection, appearance and position, notifications and thresholds, resource mode, startup, and local data deletion with scope confirmation. No charts, detailed analytics or browser. Windows references reviewed 2026-12-12.

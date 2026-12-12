@@ -80,3 +80,65 @@ Mark stale immediately on failed verification, expiry or ambiguous binding. Othe
 - Persist idempotency keys by binding, bucket, cycle, rule and threshold. If several fire together, group by provider, prioritize reset then quota then pace. Suppressed events are consumed silently. No backlog on fullscreen exit. Recheck suppression immediately before showing. Use Windows toast notifications under the app's AppUserModelID, registered through a per-user Start-menu shortcut. They respect Do Not Disturb and game mode. Keep text minimal and keep a keyboard-readable equivalent. In Trusted Single Account Mode, Claude quota alerts require an observation received within the recency window (proposed 120 s). Strict Mode sends no Claude alerts.
 
 See [UI design](UI_DESIGN.md), [benchmark protocol](PERFORMANCE_BENCHMARKS.md) and [acceptance cases](ACCEPTANCE_CRITERIA.md) for observable behavior.
+
+## P-007 proposal · Per-provider collection and refresh
+
+> **Proposal pending owner approval (2026-12-12).** Nothing here is approved behavior. The Claude usage-endpoint source stays **disabled behind an authorization gate**, and no authentication mechanism is implemented. Evidence: [OAuth endpoint assessment](project/reviews/2026-12-12-oauth-usage-endpoint.md), [onWatch review](project/reviews/2026-12-12-onwatch-review.md), [I-000](project/reviews/2026-12-12-I-000-evidence.md).
+
+### Independence
+
+Each provider owns its **scheduler task, connection state machine, refresh settings, error counters, cooldown and circuit breaker**. The coordinator remains the single owner of displayed state, but never shares timers, budgets or cooldowns across providers. A Claude breaker opening has no effect on Codex, and the reverse holds too. The only shared resource is the database writer, which is bounded and non-blocking for schedulers.
+
+Connection states shown per provider: **Live** (fresh from the primary source), **Cached** (fallback source, with age), **Stale** (past freshness), **Rate limited** (until a time), **Paused** (action needed: sign in, authorize, client missing), **Offline**, **Unsupported**.
+
+### Claude sources and selection
+
+| Source | Trigger | Cost | Status |
+|---|---|---|---|
+| C1 · Usage endpoint (`api/oauth/usage`) | Interval scheduler (below) | Network request on the user's token | **Gate: Not authorized.** It cannot be enabled until an authorization record exists (see the gate below). |
+| C2 · Official client cache (`cachedUsageUtilization`) | File-change notification on `~/.claude.json` (ReadDirectoryChangesW), debounced 2 s. No polling. | A file read on change only | Pending owner Q7 |
+| C3 · Status line receiver | Event from Claude Code (terminal CLI) | Native receiver per event | Approved design (P-006) |
+
+**Selection:** choose the newest observation by `observedAt`. Sources only count within the current binding: C2's `accountUuid` must match the binding, and C1 must report the same account. A C1 read is skipped when C2 or C3 already holds an observation newer than the configured interval ("cache-first"). This avoids competing with the official client for the same per-token budget.
+
+**Authorization gate for C1:** enabling C1 requires a recorded owner decision citing one of the following:
+- Anthropic documentation of the endpoint or a monitoring scope;
+- a documented local command (for example a JSON usage command);
+- written permission from Anthropic.
+
+Even then, C1 must:
+- read the token **read-only, in memory**, at request time;
+- **never refresh, rotate, write, back up or log it**;
+- never impersonate a client User-Agent or client ID;
+- on 401/403 enter **Paused · "Open Claude Code to renew sign-in"**, and resume only when the credential file changes (file event), never on a timer.
+
+### Claude refresh interval (applies to C1 only)
+
+Options: **1, 3, 5 (default), 10, 15, 30 min, or Manual only**. C2 and C3 are event-driven and unaffected.
+
+Settings text: *"Shorter intervals make rate limiting (HTTP 429) more likely. No interval is known to be safe. Reports show the endpoint rate-limiting even at long intervals. When limited, the widget shows cached data and waits automatically."* The 1 and 3 minute options carry an extra warning. The effective interval can be longer than the chosen one during cooldown, and the UI shows it.
+
+A local budget caps C1 at the lesser of 1 request per interval and **12 per rolling hour**, including manual refreshes. Add 0–10% positive jitter to every scheduled time. After sleep or resume there is no catch-up: the next attempt waits for one full interval plus jitter, and never comes earlier than any cooldown.
+
+### Claude 429 prevention and recovery (C1)
+
+1. **Single flight and deduplication.** At most one C1 request is in flight. Scheduled, manual and resume triggers that arrive while a request is pending, or within the minimum spacing (60 s), coalesce into that request's result.
+2. **Retry-After.** Parse delta-seconds or an HTTP-date, clamped to 1 min–24 h. Cooldown = max(Retry-After, backoff).
+3. **Backoff with jitter.** backoff(n) = min(6 h, max(interval, 5 min) × 2^(n−1)) with equal jitter: half the backoff fixed plus a random amount up to the other half. n counts consecutive 429/5xx/timeouts.
+4. **Circuit breaker.**
+   - Closed → **Open** after 3 consecutive failures within 30 min, or one 429 carrying Retry-After over 15 min.
+   - Open: no requests until the cooldown ends.
+   - Then **Half-open**: exactly one probe. Success → Closed: reset n and return to the configured interval. Failure → Open with n+1.
+   - Breaker state, n and the cooldown deadline are **persisted**, so a restart cannot reset limits or cause a burst.
+5. **Auth errors are not rate limits.** 401/403 → Paused (see the gate above). No retries.
+6. **Manual refresh** is disabled while Open or within the minimum spacing. The menu shows "Rate limited · next try 14:32". In Half-open, a manual refresh becomes the probe. Manual requests count against the hourly budget.
+7. **Fallback.** While Open or Paused, display C2/C3 data as **Cached** with source and age. Rings use the stale style when past freshness. Never show 0% for missing data.
+8. **Automatic recovery.** The probe runs at the cooldown deadline, with no user action needed. On success a short "Live again" state change is shown, with no notification.
+9. **Forbidden:** token rotation to escape a 429, alternate tokens, cookies, parallel retries, or ignoring Retry-After.
+
+### Codex collection (independent)
+
+- **Preferred: event-driven.** While the user is active, keep one app-server session open and subscribe to `account/rateLimits/updated`. Apply notifications as partial updates. Close the session when idle, reduced or fullscreen (resource gate). **Open question for I-002:** does the notification fire for usage made by *other* Codex processes (the VS Code extension's own server)? If not, notifications only cover our own session, which never runs turns, so event-driven mode adds nothing.
+- **Fallback: on-demand reads** with the existing Codex cadence (2 min active, 10 min idle, 20 min reduced), a floor and a cap. This uses Codex's **own** backoff: JSON-RPC errors, process failures and `-32001` overload back off 1→30 min with jitter, and auth errors pause until account state changes.
+- Codex never inherits Claude's interval options, cooldown or breaker. Its settings expose "Automatic (recommended)" or "Manual only".
+- Allowlist: initialize, initialized, account/read, account/rateLimits/read, plus the update notification. Every other method is rejected (I-000 found mutating account methods).

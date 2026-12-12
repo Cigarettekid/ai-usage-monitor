@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased — planning review (2026-12-12)
+- Propose P-007 per-provider collection and refresh (Claude usage endpoint gated off, 429 design, Codex event-first) and record a source-level onWatch review.
 - Draft P-006 plan revisions from owner responses, and record the I-000 evidence report: Codex read feasible; Claude status line does not run in the VS Code panel; official client usage cache found.
 - Add Claude's independent P-004a review: recommends approval with amendments and an owner-assisted evidence spike before I-001. Design documents unchanged.
 - Refine the visual design for a minimalist appearance and smooth transitions. Add motion, reduced-motion and frame pacing checks.

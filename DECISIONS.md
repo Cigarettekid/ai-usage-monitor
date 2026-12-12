@@ -1,5 +1,18 @@
 # Owner decisions
 
+## 2026-12-12 · owner request P-007 (proposal, not approval)
+
+The owner prefers independent, account-wide Claude monitoring through `api/oauth/usage`, **only if an acceptable authorization mechanism is established first**. The local VS Code cache stays as a fallback.
+
+The owner asks for:
+- user-configurable Claude intervals (1, 3, 5 default, 10, 15, 30 min, or manual), with honest 429 warnings;
+- a full 429 prevention and recovery design, with no credential rotation, cookie extraction or other limit bypass;
+- an independent, event-driven-first Codex strategy;
+- per-provider schedulers, state, settings and recovery;
+- a source-level review of onWatch.
+
+No new authentication mechanism or architecture change takes effect until the owner approves the [P-007 proposal](ARCHITECTURE.md).
+
 ## 2026-12-12 · responses to Claude's P-004a review
 
 The owner agrees with the [P-004a review](project/reviews/2026-12-12-P-004a-claude-review.md) and approves its proposed direction, subject to targeted revisions of the plan. This is not final P-005 approval. **Production implementation stays blocked until the revised plan and the I-000 evidence results are reviewed and approved.**

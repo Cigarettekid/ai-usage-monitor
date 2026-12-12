@@ -17,6 +17,18 @@ Astra · 2026-12-12 · Proposed controls and review checklist. Review before rea
 
 The widget makes no direct provider HTTP calls in this proposal. Codex's own client may contact its service. Validate actual destinations and side effects using approved metadata-only observation. Claude input is local and passive. Never relax policy to achieve parity.
 
+### P-007 proposal · Claude usage endpoint controls (pending approval)
+
+The C1 source stays disabled until an authorization record exists. If it is ever enabled:
+- read the token read-only at request time, keep it only in memory and zero it after use;
+- never refresh, rotate, write, back up or log tokens, and never create `.bak` copies;
+- send an honest User-Agent, and no official client ID;
+- treat 401/403 as Paused until the credential file changes;
+- never escape a 429 by token changes, alternate credentials or cookies;
+- redact response bodies, and keep only allowlisted numeric fields.
+
+Rejected after the [onWatch review](project/reviews/2026-12-12-onwatch-review.md): credential write-back, client impersonation, settings auto-edit, raw status-line persistence, quota-starter model requests and browser-cookie extraction. No onWatch (GPL-3.0) code or constants may enter this repository.
+
 ## Local retention and failure recovery
 
 - Store under the current user's LocalAppData in an app-private directory with a restrictive ACL. Protect settings and database, including sidecars. Store no provider secrets. Proposed SQLite history is **not encrypted as a whole**. Same-user compromise, device backups and administrators remain risks. Review device encryption needs before deployment.
