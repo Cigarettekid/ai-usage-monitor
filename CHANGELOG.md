@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased — I-004 UI spike, interim (2026-12-12)
+- Add the disposable native widget spike: ring stack, detail popup, compositor-driven motion, pin/drag/menu, light, dark and glass themes, live data. WARP renderer by default (about 50 MB less memory than hardware D3D at the same draw speed).
+
 ## Unreleased — I-001 qualification setup (2026-12-12)
 - Add the Rust workspace: domain model, read-only Claude cache, status-line and Codex app-server readers, a directory watcher, and the `aum-qualify` evidence CLI. 41 tests. No credentials read; OAuth endpoint not implemented.
 

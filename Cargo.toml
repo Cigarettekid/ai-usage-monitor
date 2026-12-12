@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/aum-domain", "crates/aum-providers", "crates/aum-qualify"]
+members = ["crates/aum-domain", "crates/aum-providers", "crates/aum-qualify", "crates/aum-widget-spike"]
 
 [workspace.package]
 version = "0.1.0"

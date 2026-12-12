@@ -1,5 +1,11 @@
 # Current status
 
-2026-12-12 · **The plan is approved** (P-005, revision ee28029; recorded in fb8bf2f). **I-001 is in review.** Code commit 7e51bc1 on feat/I-001-qualification: 41 tests pass, clippy is clean, and the live `aum-qualify status` reads both providers ([results](reviews/2026-12-12-I-001-results.md)). I-000b continues; the owner tests after the reset.
+2026-12-12 · **The plan is approved.**
 
-dev is at fb8bf2f, main at b2fa913. No remote, no push. Merging I-001 into dev needs owner approval.
+- **I-001** is in review on feat/I-001-qualification ([results](reviews/2026-12-12-I-001-results.md)).
+- **I-004 UI spike** is in progress on feat/I-004-ui-spike, cut from I-001 ([interim](reviews/2026-12-12-I-004-spike-interim.md)):
+  - ring stack, popup, motion, pin/drag and themes work on live data;
+  - with the WARP renderer it idles at 7.8 MB private memory and 0% CPU.
+- **I-000b** continues; the owner tests after the reset.
+
+dev is at fb8bf2f, main at b2fa913. No remote, no push. Merges need owner approval.
