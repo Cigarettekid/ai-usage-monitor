@@ -19,6 +19,7 @@ pub enum Action {
     RefreshCodex,
     Simulate,
     Theme(ThemeKind),
+    Size(u32),
     ToggleMotion,
     Quit,
 }

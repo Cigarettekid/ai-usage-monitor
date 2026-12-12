@@ -597,6 +597,23 @@ pub fn draw_content(p: &Painter, t: &Theme, logos: &Logos, spec: &PopupSpec) {
     layout(Some((p, t, logos)), spec);
 }
 
+const PIN_HEIGHT: f32 = 30.0;
+
+fn pin_rect(m: f32, panel_height: f32) -> Rect {
+    rect(
+        m + POPUP_W - PAD - 76.0,
+        m + panel_height - PAD - PIN_HEIGHT,
+        76.0,
+        PIN_HEIGHT,
+    )
+}
+
+pub fn pin_hit(t: &Theme, height: f32, x: f32, y: f32) -> bool {
+    let m = shadow_margin(t);
+    let r = pin_rect(m, height - 2.0 * m);
+    (r.x..r.x + r.w).contains(&x) && (r.y..r.y + r.h).contains(&y)
+}
+
 fn layout(ctx: Option<(&Painter, &Theme, &Logos)>, spec: &PopupSpec) -> f32 {
     let m = ctx.map(|(_, t, _)| shadow_margin(t)).unwrap_or(0.0);
     let (x0, inner_w) = (m + PAD, POPUP_W - 2.0 * PAD);
@@ -742,24 +759,37 @@ fn layout(ctx: Option<(&Painter, &Theme, &Logos)>, spec: &PopupSpec) -> f32 {
         }
     }
 
-    // Footer: source, caveat, interaction hint.
     y += 16.0;
-    let mut lines = model::footer(v);
-    lines.push(if spec.pinned {
-        "Click to unpin · Right-click for options".into()
-    } else {
-        "Click to pin · Right-click for options".into()
-    });
-    for (i, l) in lines.iter().enumerate() {
-        let last = i + 1 == lines.len();
-        if last {
-            y += 6.0;
-        }
+    for line in model::footer(v) {
         draw(&|p, t, _| {
-            let c = if last { t.muted() } else { alpha(t.text, 0.62) };
-            p.text(l, rect(x0, y, inner_w, 16.0), &TextStyle::new(12.0, c));
+            p.text(
+                &line,
+                rect(x0, y, inner_w, 16.0),
+                &TextStyle::new(12.0, alpha(t.text, 0.62)),
+            )
         });
         y += 16.0;
     }
+    y += 10.0;
+    draw(&|p, t, _| {
+        let r = pin_rect(m, y - m + PIN_HEIGHT + PAD);
+        p.text(
+            "Right-click for options",
+            rect(x0, y, inner_w - r.w, PIN_HEIGHT),
+            &TextStyle::new(12.0, t.muted()),
+        );
+        let bg = if spec.pinned {
+            alpha(provider_color(v.provider), 0.22)
+        } else {
+            alpha(t.text, 0.10)
+        };
+        p.fill_round(r, 10.0, bg);
+        p.text(
+            if spec.pinned { "Unpin" } else { "Pin" },
+            r,
+            &TextStyle::new(13.0, t.text).semibold().center(),
+        );
+    });
+    y += PIN_HEIGHT;
     y + PAD - m
 }

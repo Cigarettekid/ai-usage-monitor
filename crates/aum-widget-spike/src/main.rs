@@ -65,7 +65,6 @@ use crate::paint::{Painter, PopupSpec, RING_GAP, RING_SIZE, RingSpec, Theme, The
 
 const WM_APP_DATA: u32 = WM_APP + 1;
 const WM_APP_FRAME: u32 = WM_APP + 2;
-const T_DWELL: usize = 1;
 const T_DISMISS: usize = 2;
 const T_HIDE_DONE: usize = 3;
 const T_MINUTE: usize = 5;
@@ -83,7 +82,6 @@ const OPEN_SCALE_FROM: f32 = 0.90;
 const CLOSE_SCALE_TO: f32 = 0.96;
 const HOVER_SCALE: f32 = 1.10;
 
-const HOVER_DWELL_MS: u32 = 200;
 const GRACE_MS: u32 = 300;
 const INSET: f32 = 16.0;
 /// Transparent room around the stack so a hovered ring can grow without clipping.
@@ -165,7 +163,8 @@ struct App {
     menu: MenuWin,
     hover: Option<usize>,
     over_popup: bool,
-    pending_show: Option<usize>,
+    ring_size: f32,
+    pin_pressed: Option<usize>,
     pinned: Option<usize>,
     drag: Option<Drag>,
     live: bool,
@@ -397,13 +396,31 @@ fn comp_for(gfx: &Gfx, hwnd: HWND) -> windows::core::Result<Comp> {
     }
 }
 
-fn stack_height(n: usize) -> f32 {
-    n as f32 * RING_SIZE + (n.saturating_sub(1)) as f32 * RING_GAP
+const SIZES: [u32; 5] = [36, 44, 52, 60, 72];
+
+fn size_path() -> Option<std::path::PathBuf> {
+    Some(
+        std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+            .join("AI Usage Monitor")
+            .join("ring-size.txt"),
+    )
+}
+
+fn saved_size() -> f32 {
+    size_path()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| s.trim().parse::<u32>().ok())
+        .filter(|n| SIZES.contains(n))
+        .map_or(RING_SIZE, |n| n as f32)
+}
+
+fn stack_height(n: usize, size: f32) -> f32 {
+    n as f32 * size + (n.saturating_sub(1)) as f32 * RING_GAP
 }
 
 /// Ring origin inside the stack window, in DIPs.
-fn ring_origin(i: usize) -> (f32, f32) {
-    (STACK_PAD, STACK_PAD + i as f32 * (RING_SIZE + RING_GAP))
+fn ring_origin(i: usize, size: f32) -> (f32, f32) {
+    (STACK_PAD, STACK_PAD + i as f32 * (size + RING_GAP))
 }
 
 fn create_app(
@@ -415,6 +432,7 @@ fn create_app(
     register(w!("AumSpikeRings"), Some(ring_proc))?;
     register(w!("AumSpikePopup"), Some(popup_proc))?;
     register(w!("AumSpikeMenu"), Some(menu_proc))?;
+    let ring_size = saved_size();
     // Top right of the primary work area with a 16 DIP inset.
     // SAFETY: monitor queries.
     let stack = unsafe {
@@ -427,8 +445,8 @@ fn create_app(
         let (mut dx, mut dy) = (96u32, 96u32);
         let _ = GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
         let s = dx as f32 / 96.0;
-        let w = ((RING_SIZE + 2.0 * STACK_PAD) * s).round() as i32;
-        let h = ((stack_height(providers.len()) + 2.0 * STACK_PAD) * s).round() as i32;
+        let w = ((ring_size + 2.0 * STACK_PAD) * s).round() as i32;
+        let h = ((stack_height(providers.len(), ring_size) + 2.0 * STACK_PAD) * s).round() as i32;
         let x = mi.rcWork.right - ((INSET - STACK_PAD) * s).round() as i32 - w;
         let y = mi.rcWork.top + ((INSET - STACK_PAD) * s).round() as i32;
         RECT {
@@ -524,7 +542,8 @@ fn create_app(
         menu,
         hover: None,
         over_popup: false,
-        pending_show: None,
+        ring_size,
+        pin_pressed: None,
         pinned: None,
         drag: None,
         live,
@@ -652,16 +671,56 @@ impl App {
 
     // ---------- rings ----------
 
+    fn resize_stack(&mut self, size: u32) {
+        let s = self.dpi() / 96.0;
+        let work = self.work_area();
+        let old = self.ring_rect();
+        self.ring_size = size as f32;
+        let w = ((self.ring_size + 2.0 * STACK_PAD) * s).round() as i32;
+        let h =
+            ((stack_height(self.rings.len(), self.ring_size) + 2.0 * STACK_PAD) * s).round() as i32;
+        let x = (old.right - w).clamp(work.left, (work.right - w).max(work.left));
+        let y = old.top.clamp(work.top, (work.bottom - h).max(work.top));
+        // SAFETY: resize the stack on its owning UI thread.
+        unsafe {
+            let _ = SetWindowPos(
+                self.ring_hwnd,
+                None,
+                x,
+                y,
+                w,
+                h,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+        }
+        self.set_hover(None);
+        for r in &mut self.rings {
+            r.surface = None;
+        }
+        self.layout_rings();
+        self.render_rings();
+        if let (PopState::Shown, Some(i)) = (self.popup.state, self.popup.provider) {
+            self.show_popup(i);
+        }
+        if self.live
+            && let Some(path) = size_path()
+            && let Some(dir) = path.parent()
+            && std::fs::create_dir_all(dir).is_ok()
+        {
+            let _ = std::fs::write(path, size.to_string());
+        }
+    }
+
     fn layout_rings(&mut self) {
         let s = self.dpi() / 96.0;
         for (i, r) in self.rings.iter().enumerate() {
-            let (x, y) = ring_origin(i);
+            let (x, y) = ring_origin(i, self.ring_size);
             // SAFETY: visual properties.
             unsafe {
                 let _ = r.visual.SetOffsetX2((x * s).round());
                 let _ = r.visual.SetOffsetY2((y * s).round());
-                let _ = r.scale.SetCenterX2(RING_SIZE * s / 2.0);
-                let _ = r.scale.SetCenterY2(RING_SIZE * s / 2.0);
+                let _ = r.scale.SetCenterX2(self.ring_size * s / 2.0);
+                let _ = r.scale.SetCenterY2(self.ring_size * s / 2.0);
             }
         }
     }
@@ -764,7 +823,7 @@ impl App {
     }
 
     fn render_ring(&mut self, i: usize) {
-        let dpi = self.dpi();
+        let dpi = self.dpi() * self.ring_size / RING_SIZE;
         let px = (RING_SIZE * dpi / 96.0).round() as u32;
         let spec = self.ring_spec(i);
         let theme = self.theme;
@@ -854,8 +913,8 @@ impl App {
         let s = self.dpi() / 96.0;
         let (x, y) = (pt.x as f32 / s, pt.y as f32 / s);
         (0..self.providers.len()).find(|&i| {
-            let (ox, oy) = ring_origin(i);
-            x >= ox && x < ox + RING_SIZE && y >= oy && y < oy + RING_SIZE
+            let (ox, oy) = ring_origin(i, self.ring_size);
+            x >= ox && x < ox + self.ring_size && y >= oy && y < oy + self.ring_size
         })
     }
 
@@ -907,6 +966,22 @@ impl App {
 
     // ---------- popup ----------
 
+    fn pin_at(&self, pt: POINT) -> Option<usize> {
+        let s = self.dpi() / 96.0;
+        if self.popup.state == PopState::Shown
+            && paint::pin_hit(
+                &self.theme,
+                self.popup.size_px.1 as f32 / s,
+                pt.x as f32 / s,
+                pt.y as f32 / s,
+            )
+        {
+            self.popup.provider
+        } else {
+            None
+        }
+    }
+
     fn show_popup(&mut self, i: usize) {
         let dpi = self.dpi();
         let s = dpi / 96.0;
@@ -927,9 +1002,9 @@ impl App {
         // Anchor left of the stack at the selected ring; flip right, then clamp.
         let rr = self.ring_rect();
         let work = self.work_area();
-        let (ox, oy) = ring_origin(i);
+        let (ox, oy) = ring_origin(i, self.ring_size);
         let ring_left = rr.left + (ox * s).round() as i32;
-        let ring_right = ring_left + (RING_SIZE * s).round() as i32;
+        let ring_right = ring_left + (self.ring_size * s).round() as i32;
         let ring_top = rr.top + (oy * s).round() as i32;
         let gap = (10.0 * s).round() as i32;
         let mpx = (m * s).round() as i32;
@@ -1093,6 +1168,8 @@ impl App {
         self.popup.zoom = Tween::settled(OPEN_SCALE_FROM);
         self.popup.state = PopState::Hidden;
         self.popup.provider = None;
+        self.over_popup = false;
+        self.pin_pressed = None;
         self.render_rings();
     }
 
@@ -1218,6 +1295,13 @@ impl App {
             });
         }
         rows.push(Row::Separator);
+        rows.push(Row::Label("Widget size".into()));
+        rows.push(Row::Segmented {
+            options: SIZES
+                .into_iter()
+                .map(|n| (n.to_string(), Action::Size(n), self.ring_size == n as f32))
+                .collect(),
+        });
         rows.push(Row::Label("Appearance".into()));
         let k = self.theme.kind;
         rows.push(Row::Segmented {
@@ -1383,6 +1467,7 @@ impl App {
                     self.codex_busy.clone(),
                 );
             }
+            Action::Size(n) => self.resize_stack(n),
             Action::Theme(k) => self.set_theme(k),
             Action::ToggleMotion => self.reduce_motion_user = !self.reduce_motion_user,
             Action::Simulate => {
@@ -1454,8 +1539,7 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                     if d.active {
                         let (nx, ny) =
                             (d.origin.x + sp.x - d.start.x, d.origin.y + sp.y - d.start.y);
-                        a.pending_show = None;
-                        kill(hwnd, T_DWELL);
+
                         // Follow the pointer directly; details hide, rings settle.
                         // SAFETY: our window.
                         unsafe {
@@ -1478,20 +1562,8 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 let idx = a.hit(lparam_pt(lp));
                 if idx != a.hover {
                     a.set_hover(idx);
-                    kill(hwnd, T_DWELL);
-                    match idx {
-                        Some(i)
-                            if !(a.popup.state == PopState::Shown
-                                && a.popup.provider == Some(i)) =>
-                        {
-                            a.pending_show = Some(i);
-                            // SAFETY: timer on our window.
-                            unsafe {
-                                SetTimer(Some(hwnd), T_DWELL, HOVER_DWELL_MS, None);
-                            }
-                        }
-                        Some(_) => {}
-                        None => a.arm_grace(),
+                    if idx.is_none() {
+                        a.arm_grace();
                     }
                 }
             });
@@ -1499,8 +1571,7 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
         WM_MOUSELEAVE => {
             with_app(|a| {
                 a.set_hover(None);
-                a.pending_show = None;
-                kill(hwnd, T_DWELL);
+
                 a.arm_grace();
             });
         }
@@ -1557,10 +1628,7 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 } else if let Some(i) = d.index
                     && a.hit(lparam_pt(lp)) == Some(i)
                 {
-                    // Click without drag: toggle the pin.
-                    a.pinned = if a.pinned == Some(i) { None } else { Some(i) };
-                    a.pending_show = None;
-                    kill(hwnd, T_DWELL);
+                    a.cancel_grace();
                     a.show_popup(i);
                 }
             });
@@ -1591,14 +1659,6 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
         }
         WM_TIMER => {
             with_app(|a| match wp.0 {
-                T_DWELL => {
-                    kill(hwnd, T_DWELL);
-                    if let Some(i) = a.pending_show.take()
-                        && a.hover == Some(i)
-                    {
-                        a.show_popup(i);
-                    }
-                }
                 T_DISMISS => {
                     a.cancel_grace();
                     a.on_grace_expired();
@@ -1689,6 +1749,35 @@ extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 a.arm_grace();
             });
         }
+        WM_LBUTTONDOWN => {
+            with_app(|a| {
+                a.pin_pressed = a.pin_at(lparam_pt(lp));
+                if a.pin_pressed.is_some() {
+                    // SAFETY: capture only for this popup's button press.
+                    unsafe {
+                        SetCapture(hwnd);
+                    }
+                }
+            });
+        }
+        WM_CAPTURECHANGED => {
+            with_app(|a| a.pin_pressed = None);
+        }
+        WM_LBUTTONUP => {
+            with_app(|a| {
+                let Some(i) = a.pin_pressed.take() else {
+                    return;
+                };
+                // SAFETY: release the popup's button capture.
+                unsafe {
+                    let _ = ReleaseCapture();
+                }
+                if a.pin_at(lparam_pt(lp)) == Some(i) {
+                    a.pinned = (a.pinned != Some(i)).then_some(i);
+                    a.show_popup(i);
+                }
+            });
+        }
         WM_RBUTTONUP => {
             with_app(|a| a.open_menu());
         }
@@ -1774,4 +1863,82 @@ extern "system" fn menu_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
     }
     // SAFETY: default processing.
     unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
+}
+
+#[cfg(test)]
+mod interaction_tests {
+    use super::*;
+
+    #[test]
+    fn pin_button_tracks_theme_margins() {
+        for kind in [ThemeKind::Light, ThemeKind::Dark, ThemeKind::Glass] {
+            let t = Theme::new(kind, true);
+            let m = paint::shadow_margin(&t);
+            let h = 300.0 + 2.0 * m;
+            assert!(paint::pin_hit(&t, h, m + 285.0, h - m - 31.0));
+            assert!(!paint::pin_hit(&t, h, m + 85.0, h - m - 31.0));
+            assert!(!paint::pin_hit(&t, h, m + 285.0, h - m - 5.0));
+        }
+    }
+
+    #[test]
+    #[ignore = "requires an interactive Windows desktop"]
+    fn demo_window_controls() {
+        create_app(
+            Gfx::new(true).unwrap(),
+            Theme::new(ThemeKind::Dark, true),
+            model::demo(SystemClock::new().now_utc()),
+            false,
+        )
+        .unwrap();
+        let (ring, popup) = with_app(|a| {
+            a.reduce_motion_user = true;
+            for n in SIZES {
+                a.perform(Action::Size(n));
+                let s = a.dpi() / 96.0;
+                let rect = a.ring_rect();
+                assert_eq!(
+                    rect.right - rect.left,
+                    ((n as f32 + 2.0 * STACK_PAD) * s).round() as i32
+                );
+                for i in 0..2 {
+                    let (x, y) = ring_origin(i, a.ring_size);
+                    assert_eq!(
+                        a.hit(POINT {
+                            x: ((x + 15.0) * s) as i32,
+                            y: ((y + 15.0) * s) as i32
+                        }),
+                        Some(i)
+                    );
+                }
+            }
+            (a.ring_hwnd, a.popup.hwnd)
+        })
+        .unwrap();
+        let pt = LPARAM(20 | (20 << 16));
+        ring_proc(ring, WM_MOUSEMOVE, WPARAM(0), pt);
+        with_app(|a| {
+            assert_eq!(a.hover, Some(0));
+            assert_eq!(a.popup.state, PopState::Hidden);
+        })
+        .unwrap();
+        ring_proc(ring, WM_LBUTTONDOWN, WPARAM(0), pt);
+        ring_proc(ring, WM_LBUTTONUP, WPARAM(0), pt);
+        let button = with_app(|a| {
+            assert_eq!(a.popup.provider, Some(0));
+            assert_eq!(a.pinned, None);
+            let s = a.dpi() / 96.0;
+            let m = paint::shadow_margin(&a.theme);
+            let x = ((m + 285.0) * s) as isize;
+            let y = a.popup.size_px.1 as isize - ((m + 31.0) * s) as isize;
+            LPARAM(x | (y << 16))
+        })
+        .unwrap();
+        for expected in [Some(0), None] {
+            popup_proc(popup, WM_LBUTTONDOWN, WPARAM(0), button);
+            popup_proc(popup, WM_LBUTTONUP, WPARAM(0), button);
+            with_app(|a| assert_eq!(a.pinned, expected)).unwrap();
+        }
+        with_app(|a| a.perform(Action::Quit)).unwrap();
+    }
 }
