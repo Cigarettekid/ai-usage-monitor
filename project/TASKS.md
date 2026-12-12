@@ -1,12 +1,28 @@
 # Task ledger
 
+Status is tracked here. See [scope by task](../IMPLEMENTATION_PLAN.md) and [acceptance cases](../ACCEPTANCE_CRITERIA.md). DONE for research means documentation evidence only.
+
 | ID | Task | Owner | Depends on | Status | Acceptance |
 |---|---|---|---|---|---|
-| P-001 | Inspect workspace and initialize local Git | Astra | — | DONE | Verified baseline b2fa913, no remote |
-| P-002 | Provider feasibility research | Astra | P-001 | DONE | [Documented capabilities](../PROVIDER_CAPABILITIES.md), live qualification pending |
-| P-003 | Q15 owner discussion | Astra | P-001 | DONE | Owner approved pin and secondary menu, see DECISIONS.md |
-| P-004 | Architecture, UI, performance and implementation plan | Astra | P-002, P-003 | IN_PROGRESS | Design drafted, pending roadmap and acceptance checks |
-| P-005 | Owner plan review | Owner | P-004 | TODO | Explicit approval before implementation |
-| I-001 | Implementation task breakdown | Astra/Claude | P-005 | BLOCKED | Replace placeholder with approved, testable tasks |
+| P-001 | Local bootstrap | Astra | — | DONE | b2fa913, no remote |
+| P-002 | Provider research | Astra | P-001 | DONE | [Capability matrix](../PROVIDER_CAPABILITIES.md), live checks pending |
+| P-003 | Q15 discussion | Astra/owner | P-001 | DONE | [Owner resolutions](../DECISIONS.md) in ccd5627 |
+| P-004 | Design and roadmap | Astra | P-002, P-003 | REVIEW | [Plan package](../docs/INDEX.md) and acceptance coverage |
+| P-005 | Owner plan review | Owner | P-004 | REVIEW | Explicit revision-specific approval required |
+| I-001 | Synthetic qualification setup | Claude | P-005, reviewed dev | BLOCKED | A02–A07, A14 fixtures |
+| I-002 | Codex qualification | Claude | I-001 | BLOCKED | F1–F4 Codex |
+| I-003 | Claude qualification | Claude | I-001 | BLOCKED | F1–F4 Claude |
+| I-004 | Native viability and review | Claude/Astra | I-002, I-003 | BLOCKED | F5 and recorded feasibility outcome |
+| I-005 | Domain | Claude | I-004 passed | BLOCKED | A02–A06 |
+| I-006 | Coordinator | Claude | I-005 | BLOCKED | A06–A07 |
+| I-007 | Storage | Claude | I-005 | BLOCKED | A06, A13–A14 |
+| I-008 | Codex integration | Claude | I-006, I-007 | BLOCKED | A02, A05–A07, A14 |
+| I-009 | Claude integration | Claude | I-006, I-007 | BLOCKED | A03, A06–A07, A14 |
+| I-010 | Windows lifecycle | Claude | I-006, I-007 | BLOCKED | A01, A13 |
+| I-011 | Accessible widget | Claude | I-010 | BLOCKED | A04, A08–A09, A12 |
+| I-012 | Fullscreen and power | Claude | I-010, I-011 | BLOCKED | A05, A07, A10 |
+| I-013 | Alerts | Claude | I-007, I-012 | BLOCKED | A05–A06, A10–A11 |
+| I-014 | End-to-end validation | Claude/Astra | I-008, I-009, I-013 | BLOCKED | A01–A15 |
+| I-015 | Package and release review | Claude/Astra/owner | I-014, P07 distribution choice | BLOCKED | A16 and release approval |
 
-Use TODO / IN_PROGRESS / BLOCKED / REVIEW / DONE; record test evidence and links as tasks progress. P-002 and P-003 may proceed independently.
+Use TODO / IN_PROGRESS / BLOCKED / REVIEW / DONE. No implementation task starts from a proposal alone.

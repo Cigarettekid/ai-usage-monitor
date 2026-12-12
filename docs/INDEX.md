@@ -12,3 +12,5 @@ Start from the session records. Owner decisions supersede earlier briefs. Canoni
 - [Provider evidence and qualification gate](../PROVIDER_CAPABILITIES.md)
 - [Architecture](../ARCHITECTURE.md) / [UI design](../UI_DESIGN.md)
 - [Security and dependencies](../SECURITY.md) / [Performance benchmarks](../PERFORMANCE_BENCHMARKS.md)
+- [Implementation roadmap](../IMPLEMENTATION_PLAN.md) / [Acceptance and test plan](../ACCEPTANCE_CRITERIA.md)
+- [Review template](../.github/pull_request_template.md) / [Change history](../CHANGELOG.md)

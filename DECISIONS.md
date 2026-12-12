@@ -28,7 +28,7 @@ Round 2 supersedes Round 1 release scope where inconsistent.
 ## Round 3 — owner decisions
 - Q13: Drag the entire vertical stack as one group; preserve relative positions.
 - Q14: Automatically hide widget and suppress notifications during fullscreen games; continue monitoring. Restore visibility after exit, respecting prior manual visibility.
-- Q15: DEFERRED. Pin/unpin was selected provisionally but is NOT approved. Astra must discuss left-click alternatives with owner before finalizing.
+- Q15 was deferred in Round 3 and resolved in the 2026-12-12 owner responses above.
 - Q16: User-adjustable icon size and spacing.
 - Q17: User-configurable quota notification thresholds with sensible defaults.
 - Q18: Both automatic and manual Low Resource Mode controls.
@@ -37,4 +37,4 @@ Round 2 supersedes Round 1 release scope where inconsistent.
 - Owner requires maintainable file organization, persistent progress/decision records and cross-agent handover to recover quickly in fresh chats.
 - Codex/Astra must initialize a local Git repository safely; both agents must follow disciplined Git practices.
 - Provide AGENTS.md and CLAUDE.md as shared/agent-specific instruction entry points. Shared workflow is version-controlled.
-- Proposed main/dev/task branches, private remote (if desired), exact directory migration and review tooling remain recommendations; remote setup requires owner approval.
+- Branch model subsequently approved above. Private remote (if desired), exact directory migration and review tooling remain recommendations; remote setup requires owner approval.

@@ -1,0 +1,53 @@
+# Claude Opus implementation roadmap
+
+P-004 · Draft for owner review · 2026-12-12. **Stop before I-001 until explicit plan approval is recorded.** The accepted Q15, P02 and P09 decisions do not authorize coding. The [ledger](project/TASKS.md) is authoritative for status. This document defines task scope.
+
+## Approval and feasibility gates
+
+1. **P-005** — review the proposed stack, target Windows coverage, trust model, cadence, UI defaults, history and [measurement gates](PERFORMANCE_BENCHMARKS.md). Record owner disposition against a specific plan revision in [decisions](DECISIONS.md). Resolve material changes before proceeding. Review the planning branch into dev separately under [Git workflow](GIT_WORKFLOW.md).
+2. **Qualification only** — after approval, Claude starts from reviewed dev and builds isolated disposable test harnesses and fixtures. Verify P02 limitations, privacy and resource feasibility before writing any production adapter or shell. No user-specific configuration changes or live access without appropriate authorization. Use existing normal activity only.
+3. **Production gate** — Astra reviews [F1–F5](PROVIDER_CAPABILITIES.md) evidence including the native baseline. A failed or inconclusive critical path returns to the owner for a revised scope or design. Do not ship static placeholders, change stacks silently or count unsupported account monitoring as working.
+4. **Release gate** — independent acceptance review, resource evidence, issue dispositions and explicit owner release approval. No remote, CI service or publication implied.
+
+## Small increments
+
+IDs map to [acceptance tests](ACCEPTANCE_CRITERIA.md). Each row has a separate review boundary. A task can be split further with linked ledger entries. Keep fixtures and test seams alongside the first change that needs them.
+
+| ID | Deliverable and exit evidence | Tests |
+|---|---|---|
+| I-001 | Qualification harness with fake transport, deterministic clocks, synthetic valid, partial, duplicate, conflicting and malicious input. Confirm Windows toolchain and dependency review. | A02–A07, A14 fixture baseline |
+| I-002 | Codex read-only qualification report. Check login type, plan, buckets, context identity, stale/reset handling, helper lifetime, network and parity. | F1–F4, A02, A06, A14 |
+| I-003 | Passive Claude qualification report. Test absent and repeated windows, existing status configuration, session isolation, spoofing and age limits. | F1–F4, A03, A06, A14 |
+| I-004 | Disposable native window, DPI/keyboard/accessibility and memory probe. Measure both helpers and cold versus quiescent costs. Record feasibility decision. | F5, A09, A12, A15 early measurements |
+| I-005 | Production boundary begins only after feasibility review. Implement pure normalized types, binding generation, deduplication, freshness and reset math. | A02–A06 |
+| I-006 | Cancellable adapter interfaces, scripted fake provider and single coordinator with backoff, rate limits and reduced-mode policy. | A06–A07 |
+| I-007 | Minimal persisted settings, local history, migration, size and error reporting, deletion and alert reservation store. | A06, A13–A14 |
+| I-008 | Qualified Codex reader behind explicit enrollment. No generic model client. | A02, A05–A07, A14 |
+| I-009 | Qualified passive Claude receiver and connection diagnostics. Document opt-in, conflicts and removal. | A03, A06–A07, A14 |
+| I-010 | Native startup, single instance, tray proposal, connection settings, display lifecycle, manual visibility and safe exit. | A01, A13 |
+| I-011 | Rings, dynamic detail rows, elapsed marker, themes, positioning, group drag, pin/menu mapping and UI Automation. | A04, A08–A09, A12 |
+| I-012 | Fullscreen, lock, resume, automatic resource mode, overrides, recovery and monitoring continuity. | A05, A07, A10 |
+| I-013 | Configurable quota crossings, pace and reset rules, deduplication and final suppression checks. | A05–A06, A10–A11 |
+| I-014 | Integrate and profile complete workloads. Correct failures, repeat checks and document unsupported combinations. | A01–A15 |
+| I-015 | Approved delivery format, dependency inventory, install and upgrade rehearsal, signed candidate and release review. | A16 plus affected regression cases |
+
+## Eight metric categories
+
+| Metric | V1.0 collection and display | Later work and evidence required |
+|---|---|---|
+| 1. Remaining quota | Verified bucket percentage, used rings, remaining in popup. Account, seat, workspace or unknown per evidence. | Broader approved provider limits and comparisons. |
+| 2. Reset countdown | Provider instant, localized label and trusted elapsed marker where possible. | Additional cycle-specific views with verified semantics. |
+| 3. Input/output/cache tokens | No transcript collection or new token logging. Context occupancy is not cumulative usage. | Opt-in local session deltas only with deduplication and clear coverage. Separate cache read/write from totals without double counting. |
+| 4. Costs | No inferred bills. Label reported balances in their own units. | Actual charges only with authorized billing evidence. Separate subscription fee, provider estimates and hypothetical API equivalents with dated pricing, currency and coverage. |
+| 5. By model | Show supplied model-specific quotas separately from general rings. | Model token/cost aggregation only when trustworthy non-overlapping events exist. |
+| 6. By project | No paths, project names, code or inferred attribution. | Explicit opt-in, local pseudonymous mapping and privacy review. No account-wide extrapolation. |
+| 7. History and charts | Compact verified local change history, indefinite retention and manual deletion. No charts. | Authorized local analytics UI later. Show gaps and provenance, revisit export separately. |
+| 8. Predicted exhaustion | Linear pace notices only. | Require known cycle, sufficient independent samples, uncertainty and backtesting. Suppress unreliable forecasts. |
+
+Dashboard, additional providers, automatic update service, remote sync, cross-WSL aggregation and detailed analytics remain outside V1.0. No directories or dependencies for later features.
+
+## Repository and review discipline
+
+Preserve root specifications and [index](docs/INDEX.md). Use project/ for state, project/reviews/ for evidence and project/handoffs/ for archived milestones. After approval only, propose src/ modules for domain, providers, scheduler, storage, platform and UI, tests/fixtures/ for synthetic JSON, tests/ for integration and packaging/ for reviewed release inputs. Keep generated artifacts and traces outside Git.
+
+Each task starts on a fresh branch from reviewed dev. Update ledger and handover at boundaries. Record exact commands and failed checks. Proposed Rust checks after scaffolding are cargo fmt --all -- --check, cargo clippy --locked --all-targets -- -D warnings, cargo test --locked and cargo build --release --locked. Add dependency audit, Windows UI smoke and fixture privacy scans. These commands have not been run. Manual qualification stays separate from any future CI.

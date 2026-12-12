@@ -22,4 +22,4 @@ Rounds 1–3 and Q15 are settled. [Owner decisions](DECISIONS.md) also cover pas
 - P02 — passive Claude fallback accepted subject to F1–F5. Auth binding, scope, field stability, exact reset semantics, rate limits and process costs still require evidence. A failed gate returns to review.
 - P09 — task branches → dev → main, with review and owner approval. See [Git workflow](GIT_WORKFLOW.md).
 
-Plan approval is a distinct decision tracked as P-005. No open research question grants implementation permission.
+See [UI design](UI_DESIGN.md), [architecture](ARCHITECTURE.md), [security](SECURITY.md) and [benchmarks](PERFORMANCE_BENCHMARKS.md) for proposed defaults. Plan approval is a distinct decision tracked as P-005. No open research question grants implementation permission.

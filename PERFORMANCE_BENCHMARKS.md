@@ -8,7 +8,7 @@ Measure the widget plus all induced costs. Include installers separately at setu
 
 ## Candidate gates
 
-Use decimal MB for memory and traffic. CPU is total user + kernel seconds divided by wall seconds × logical CPU count, expressed as percent of total machine capacity. Sum process working sets conservatively and also report private working set, shared pages and private committed bytes separately. Report GPU engine utilization and dedicated/shared memory. Compare like-for-like workloads.
+Use decimal MB for memory and traffic. CPU is total user + kernel seconds divided by (wall seconds × logical CPU count), expressed as percent of total machine capacity. Sum process working sets conservatively and also report private working set, shared pages and private committed bytes separately. Report GPU engine utilization and dedicated/shared memory. Compare like-for-like workloads.
 
 | Metric | Proposed gate |
 |---|---|

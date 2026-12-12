@@ -33,7 +33,7 @@ After owner plan approval only, run bounded non-production checks using syntheti
 
 | Check | Required evidence | Failure action |
 |---|---|---|
-| F1 · Windows and cost | Native versions, signed-in and logged-out paths, no model calls, unexpected helpers, account mutations or configuration overwrites. Compare cold start, bounded read and shutdown. | Disable unsafe launch path. Record missing prerequisite. |
+| F1 · Windows and cost | Native versions, signed-in and logged-out paths, no model calls, no unexpected helpers, no account mutations and no configuration overwrites. Compare cold start, bounded read and shutdown. | Disable unsafe launch path. Record missing prerequisite. |
 | F2 · Signal parity | Compare matching bucket, reset instant and percentage with the provider's own usage view twice, including after independent ordinary usage when available. Allow display rounding only. Confirm semantics before labeling account-wide or fixed. | Keep scope unknown, withhold unreliable metrics or block adapter. |
 | F3 · Identity and age | Switch account and workspace, overlap sessions, replay unchanged snapshots, close CLI, cross reset, resume offline. Demonstrate isolation and truthful freshness. | Enforce session-only restrictions or block. Never mix accounts. |
 | F4 · Resilience | Missing windows, auth expiry, conflicting labels, slow responses, throttle, cancellation and disconnect. No retries against explicit denials or unnecessary polling. | Pause affected adapter, preserve labeled last success within its binding. |
