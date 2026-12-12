@@ -10,7 +10,8 @@ Status is tracked here. See [scope by task](../IMPLEMENTATION_PLAN.md) and [acce
 | P-004 | Design, smooth motion and roadmap | Astra | P-002, P-003 | REVIEW | [Plan package](../docs/INDEX.md) and acceptance coverage |
 | P-004a | [Independent pre-implementation review](../docs/CLAUDE_REVIEW.md) | Claude | P-004 draft | DONE | [Findings](reviews/2026-12-12-P-004a-claude-review.md); owner responses in [decisions](../DECISIONS.md) |
 | P-006 | Targeted plan revision from P-004a | Claude draft, Astra review | P-004a | REVIEW | Branch docs/p-006-plan-revision; [Astra handoff](handoffs/2026-12-12-P-006.md) |
-| P-007 | Per-provider refresh proposal and onWatch review | Claude draft, Astra review | P-006, owner request | REVIEW | Branch docs/p-007-provider-refresh; [onWatch review](reviews/2026-12-12-onwatch-review.md); owner Q10 |
+| P-007 | Per-provider refresh, revision 2 | Claude draft, Astra review | P-006, owner Q10 | REVIEW | Branch docs/p-007-provider-refresh; [Astra handoff](handoffs/2026-12-12-P-007.md) |
+| I-000b | Claude client-cache behavior | Claude + owner | Q6, Q10.3 | TODO | Protocol in [roadmap](../IMPLEMENTATION_PLAN.md); needs owner's ordinary activity |
 | I-000 | Owner-assisted evidence check | Claude | Owner Q6 authorization | REVIEW | [Evidence report](reviews/2026-12-12-I-000-evidence.md); owner Q7 (Claude cache source) open |
 | P-005 | Owner plan approval | Owner | P-006, P-007, I-000 | BLOCKED | Direction approved 2026-12-12. Final revision-specific approval after reviewing the revised plan and I-000 results |
 | I-001 | Qualification setup from observed shapes | Claude | P-005, I-000, reviewed dev | BLOCKED | A02–A07, A14 fixtures |
@@ -18,10 +19,11 @@ Status is tracked here. See [scope by task](../IMPLEMENTATION_PLAN.md) and [acce
 | I-003 | Claude qualification | Claude | I-001 | BLOCKED | F1–F4 Claude |
 | I-004 | Native UI spike and viability review | Claude/Astra | P-005, I-000; parallel with I-001–I-003 | BLOCKED | F5, glass, AccessKit, motion, idle memory; recorded feasibility outcome |
 | I-005 | Domain | Claude | I-004 passed | BLOCKED | A02–A06 |
-| I-006 | Coordinator | Claude | I-005 | BLOCKED | A06–A07 |
+| I-005a | Reusable resilience components | Claude | I-005 | BLOCKED | A18–A19 |
+| I-006 | Coordinator | Claude | I-005, I-005a | BLOCKED | A06–A07 |
 | I-007 | Storage | Claude | I-005 | BLOCKED | A06, A13–A14 |
 | I-008 | Codex integration | Claude | I-006, I-007 | BLOCKED | A02, A05–A07, A14 |
-| I-009 | Claude integration | Claude | I-006, I-007 | BLOCKED | A03, A06–A07, A14 |
+| I-009 | Claude integration (cache watcher + status line) | Claude | I-006, I-007 | BLOCKED | A03, A06–A07, A14, A21 |
 | I-010 | Windows lifecycle | Claude | I-006, I-007 | BLOCKED | A01, A13 |
 | I-011 | Accessible widget and motion | Claude | I-010 | BLOCKED | A04, A08–A09, A12, A12a, A17 |
 | I-012 | Fullscreen and power | Claude | I-010, I-011 | BLOCKED | A05, A07, A10 |

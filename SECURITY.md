@@ -17,9 +17,9 @@ Astra · 2026-12-12 · Proposed controls and review checklist. Review before rea
 
 The widget makes no direct provider HTTP calls in this proposal. Codex's own client may contact its service. Validate actual destinations and side effects using approved metadata-only observation. Claude input is local and passive. Never relax policy to achieve parity.
 
-### P-007 proposal · Claude usage endpoint controls (pending approval)
+### P-007 · Claude usage endpoint controls (future only)
 
-The C1 source stays disabled until an authorization record exists. If it is ever enabled:
+C1 is disabled (Q9), and V1.0 contains no endpoint client or authentication code. These controls bind any future implementation after an authorization record exists. The C2 cache watcher reads only `~/.claude.json` and parses only the allowlisted key. It never opens `.credentials.json`. If C1 is ever enabled:
 - read the token read-only at request time, keep it only in memory and zero it after use;
 - never refresh, rotate, write, back up or log tokens, and never create `.bak` copies;
 - send an honest User-Agent, and no official client ID;

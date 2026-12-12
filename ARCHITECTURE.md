@@ -81,64 +81,49 @@ Mark stale immediately on failed verification, expiry or ambiguous binding. Othe
 
 See [UI design](UI_DESIGN.md), [benchmark protocol](PERFORMANCE_BENCHMARKS.md) and [acceptance cases](ACCEPTANCE_CRITERIA.md) for observable behavior.
 
-## P-007 proposal · Per-provider collection and refresh
+## P-007 · Per-provider collection and refresh (revision 2)
 
-> **Proposal pending owner approval (2026-12-12).** Nothing here is approved behavior. The Claude usage-endpoint source stays **disabled behind an authorization gate**, and no authentication mechanism is implemented. Evidence: [OAuth endpoint assessment](project/reviews/2026-12-12-oauth-usage-endpoint.md), [onWatch review](project/reviews/2026-12-12-onwatch-review.md), [I-000](project/reviews/2026-12-12-I-000-evidence.md).
+> **Owner approved P-007 with revisions on 2026-12-12 (Q10). This revision applies them and awaits Astra review and final owner approval.** No production implementation or merge before then. Evidence: [OAuth endpoint assessment](project/reviews/2026-12-12-oauth-usage-endpoint.md), [onWatch review](project/reviews/2026-12-12-onwatch-review.md), [I-000](project/reviews/2026-12-12-I-000-evidence.md).
 
-### Independence
+### Principles
 
-Each provider owns its **scheduler task, connection state machine, refresh settings, error counters, cooldown and circuit breaker**. The coordinator remains the single owner of displayed state, but never shares timers, budgets or cooldowns across providers. A Claude breaker opening has no effect on Codex, and the reverse holds too. The only shared resource is the database writer, which is bounded and non-blocking for schedulers.
+- **Claude and Codex are fully independent.** Each provider has its own collection sources, scheduler task, connection state, settings, error counters, cooldown and recovery. Nothing is shared except the bounded, non-blocking database writer and the single owner of displayed state. A failure or cooldown in one provider never delays, throttles or alters the other.
+- **Event-driven first.** Use file-change notifications and provider push notifications wherever they exist. Timers exist only for pull sources and for bounded recovery deadlines. Nothing polls a file.
+- **Low resource at every milestone.** No resident helper when idle, hidden or in fullscreen. No timers without due work. Parse only the allowlisted fields.
 
-Connection states shown per provider: **Live** (fresh from the primary source), **Cached** (fallback source, with age), **Stale** (past freshness), **Rate limited** (until a time), **Paused** (action needed: sign in, authorize, client missing), **Offline**, **Unsupported**.
+Connection states shown per provider: **Live**, **Cached** (fallback source, with age), **Stale**, **Rate limited** (until a time), **Paused** (action needed), **Offline**, **Unsupported**.
 
-### Claude sources and selection
+### Reusable resilience components (provider-neutral)
 
-| Source | Trigger | Cost | Status |
-|---|---|---|---|
-| C1 · Usage endpoint (`api/oauth/usage`) | Interval scheduler (below) | Network request on the user's token | **Gate: Not authorized.** It cannot be enabled until an authorization record exists (see the gate below). |
-| C2 · Official client cache (`cachedUsageUtilization`) | File-change notification on `~/.claude.json` (ReadDirectoryChangesW), debounced 2 s. No polling. | A file read on change only | Pending owner Q7 |
-| C3 · Status line receiver | Event from Claude Code (terminal CLI) | Native receiver per event | Approved design (P-006) |
+Defined once and instantiated separately for each pull source, so no state is shared. Endpoint-specific authentication is **deferred**: no code until a source is authorized (Q9).
 
-**Selection:** choose the newest observation by `observedAt`. Sources only count within the current binding: C2's `accountUuid` must match the binding, and C1 must report the same account. A C1 read is skipped when C2 or C3 already holds an observation newer than the configured interval ("cache-first"). This avoids competing with the official client for the same per-token budget.
+| Component | Responsibility |
+|---|---|
+| `PullScheduler` | The next due time from the configured interval, 0–10% positive jitter, single-flight execution, coalescing of manual, scheduled and resume triggers, and no catch-up after sleep. |
+| `RequestBudget` | A token bucket. Refill is 1 per configured interval, capacity 2 (one scheduled plus one manual), and minimum spacing 60 s. Because the budget derives from the interval, the 1- and 3-minute options are self-consistent. There is no separate fixed hourly cap. |
+| `RetryPolicy` | Parses Retry-After (seconds or HTTP-date, clamped to 1 min–24 h). backoff(n) = min(6 h, max(interval, base) × 2^(n−1)) with equal jitter. Delay = max(Retry-After, backoff). |
+| `CircuitBreaker` | Closed → Open after a configurable failure threshold, or one long Retry-After. Open → Half-open after the delay, which allows exactly one probe. Success closes it, failure reopens it with n+1. State is persisted across restarts. |
+| `SourceSelector` | Chooses the freshest observation within the current binding across a provider's sources. A pull source is skipped when another source is already newer than its interval (cache-first). Failed or blocked sources fall back to cached data labeled with source and age. |
 
-**Authorization gate for C1:** enabling C1 requires a recorded owner decision citing one of the following:
-- Anthropic documentation of the endpoint or a monitoring scope;
-- a documented local command (for example a JSON usage command);
-- written permission from Anthropic.
+**Configured versus effective interval.** The *configured* interval is the user's choice. The *effective* interval is the actual time to the next request: max(configured, minimum spacing, remaining budget wait, active cooldown or breaker delay, skip due to fresher cache), plus jitter. Settings and the status menu show both ("Every 1 min · currently every 12 min (rate limited)"). The 429 warning applies to every option, and no interval is presented as safe.
 
-Even then, C1 must:
-- read the token **read-only, in memory**, at request time;
-- **never refresh, rotate, write, back up or log it**;
-- never impersonate a client User-Agent or client ID;
-- on 401/403 enter **Paused · "Open Claude Code to renew sign-in"**, and resume only when the credential file changes (file event), never on a timer.
+Manual refresh is a request for one immediate attempt. It is disabled with a reason while Open, within the minimum spacing, or when the budget is empty. In Half-open it becomes the probe.
 
-### Claude refresh interval (applies to C1 only)
+### Claude (V1.0)
 
-Options: **1, 3, 5 (default), 10, 15, 30 min, or Manual only**. C2 and C3 are event-driven and unaffected.
+| Source | Trigger | Status |
+|---|---|---|
+| C2 · Official client cache `cachedUsageUtilization` in `~/.claude.json` | **Primary (Q7).** ReadDirectoryChangesW on the `~/.claude` parent folder (the file may be replaced by rename), filtered to `.claude.json` and debounced 2 s. On each event, parse only the allowlisted key. Act only if `fetchedAtMs` advanced and `accountUuid` matches the binding. The file is about 190 KB and rewritten often for unrelated reasons, so the parse must be cheap and allocation-light. On resume, on popup open and on watcher restart, run one `stat` and one parse; there is no timer. | Approved source |
+| C3 · Status line receiver | Event per Claude Code terminal update | Additional source where available |
+| C1 · Usage endpoint | — | **Disabled (Q9).** The adapter slot and the reusable components above are kept. No authentication code or endpoint client in V1.0. |
 
-Settings text: *"Shorter intervals make rate limiting (HTTP 429) more likely. No interval is known to be safe. Reports show the endpoint rate-limiting even at long intervals. When limited, the widget shows cached data and waits automatically."* The 1 and 3 minute options carry an extra warning. The effective interval can be longer than the chosen one during cooldown, and the UI shows it.
+In V1.0 Claude has no pull source, so the **Claude refresh-interval setting is hidden**. The options (1, 3, 5 default, 10, 15, 30 min, Manual only) and their warning are specified here for any future authorized pull source.
 
-A local budget caps C1 at the lesser of 1 request per interval and **12 per rolling hour**, including manual refreshes. Add 0–10% positive jitter to every scheduled time. After sleep or resume there is no catch-up: the next attempt waits for one full interval plus jitter, and never comes earlier than any cooldown.
+**Freshness** follows the cache: show "Cached · Claude app · fetched 1 h 26 min ago" until a newer observation arrives. I-000 already showed the cache can sit unrefreshed for over 80 minutes during heavy use. Stale styling and age are therefore the normal case, and the UI must make that unambiguous. I-000b characterizes the refresh triggers.
 
-### Claude 429 prevention and recovery (C1)
+### Codex (V1.0)
 
-1. **Single flight and deduplication.** At most one C1 request is in flight. Scheduled, manual and resume triggers that arrive while a request is pending, or within the minimum spacing (60 s), coalesce into that request's result.
-2. **Retry-After.** Parse delta-seconds or an HTTP-date, clamped to 1 min–24 h. Cooldown = max(Retry-After, backoff).
-3. **Backoff with jitter.** backoff(n) = min(6 h, max(interval, 5 min) × 2^(n−1)) with equal jitter: half the backoff fixed plus a random amount up to the other half. n counts consecutive 429/5xx/timeouts.
-4. **Circuit breaker.**
-   - Closed → **Open** after 3 consecutive failures within 30 min, or one 429 carrying Retry-After over 15 min.
-   - Open: no requests until the cooldown ends.
-   - Then **Half-open**: exactly one probe. Success → Closed: reset n and return to the configured interval. Failure → Open with n+1.
-   - Breaker state, n and the cooldown deadline are **persisted**, so a restart cannot reset limits or cause a burst.
-5. **Auth errors are not rate limits.** 401/403 → Paused (see the gate above). No retries.
-6. **Manual refresh** is disabled while Open or within the minimum spacing. The menu shows "Rate limited · next try 14:32". In Half-open, a manual refresh becomes the probe. Manual requests count against the hourly budget.
-7. **Fallback.** While Open or Paused, display C2/C3 data as **Cached** with source and age. Rings use the stale style when past freshness. Never show 0% for missing data.
-8. **Automatic recovery.** The probe runs at the cooldown deadline, with no user action needed. On success a short "Live again" state change is shown, with no notification.
-9. **Forbidden:** token rotation to escape a 429, alternate tokens, cookies, parallel retries, or ignoring Retry-After.
-
-### Codex collection (independent)
-
-- **Preferred: event-driven.** While the user is active, keep one app-server session open and subscribe to `account/rateLimits/updated`. Apply notifications as partial updates. Close the session when idle, reduced or fullscreen (resource gate). **Open question for I-002:** does the notification fire for usage made by *other* Codex processes (the VS Code extension's own server)? If not, notifications only cover our own session, which never runs turns, so event-driven mode adds nothing.
-- **Fallback: on-demand reads** with the existing Codex cadence (2 min active, 10 min idle, 20 min reduced), a floor and a cap. This uses Codex's **own** backoff: JSON-RPC errors, process failures and `-32001` overload back off 1→30 min with jitter, and auth errors pause until account state changes.
-- Codex never inherits Claude's interval options, cooldown or breaker. Its settings expose "Automatic (recommended)" or "Manual only".
-- Allowlist: initialize, initialized, account/read, account/rateLimits/read, plus the update notification. Every other method is rejected (I-000 found mutating account methods).
+- **Event-driven where supported:** while the user is active, one app-server session is subscribed to `account/rateLimits/updated`, with notifications applied as partial updates. The session is closed when idle, reduced or fullscreen.
+- **Pull fallback** uses its **own** `PullScheduler`, `RequestBudget`, `RetryPolicy` and `CircuitBreaker` instances. Cadence is 2 min active, 10 min idle, 20 min reduced. Errors are JSON-RPC errors, process failures and `-32001`. Auth errors pause until account state changes.
+- I-002 decides whether the resident session is worth its memory: notifications may cover only this session's own activity, which runs no turns. If notifications don't reflect usage from other processes, use pull only.
+- Outbound allowlist: initialize, initialized, account/read and account/rateLimits/read, plus the update notification.

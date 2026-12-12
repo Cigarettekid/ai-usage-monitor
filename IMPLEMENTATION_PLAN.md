@@ -17,6 +17,18 @@ Disposable probes kept outside `src/` and outside the repository. Uses the owner
 
 Report in `project/reviews/` with commands, environment versions, results, limitations and the feasibility implications. The owner and Astra review it together with the revised plan.
 
+## I-000b · Claude client-cache behavior (owner Q10.3)
+
+Passive observation with a disposable watcher outside the repository. It records only `fetchedAtMs`, window percentages, `resets_at` and a salted account hash, on each file change. No credentials, no conversation content, no extra AI requests. The owner performs ordinary steps and notes the time:
+1. normal use in one VS Code window;
+2. usage in a second VS Code window;
+3. usage in claude.ai in a browser or on another device;
+4. opening the panel's usage view or `/usage`;
+5. VS Code closed for a period;
+6. crossing a 5-hour reset.
+
+Report: refresh triggers and typical age; whether other-window, browser or device usage appears, and when; behavior while closed; behavior at reset. Shapes the C2 freshness labels and the I-003 qualification.
+
 ## Milestones
 
 | Milestone | Content | Resource gate (always on, owner Q5) |
@@ -46,10 +58,11 @@ IDs map to [acceptance tests](ACCEPTANCE_CRITERIA.md). Each row has a separate r
 | I-003 | Passive Claude qualification report. Test absent and repeated windows, existing status configuration, session isolation, spoofing and age limits. | F1–F4, A03, A06, A14 |
 | I-004 | Disposable native window spike, runnable in parallel with I-001: DirectComposition reveal, glass on a non-activating window, AccessKit with Narrator, popup motion, DPI and idle memory. Measure both helpers and cold versus quiescent costs. Record feasibility decision. | F5, A09, A12, A12a, A15 early measurements |
 | I-005 | Production boundary begins only after feasibility review. Implement pure normalized types, binding generation, deduplication, freshness and reset math. | A02–A06 |
+| I-005a | Reusable resilience components: PullScheduler, RequestBudget, RetryPolicy, CircuitBreaker, SourceSelector. Provider-neutral, one instance per source. | A18–A19 |
 | I-006 | Cancellable adapter interfaces, scripted fake provider and single coordinator with backoff, rate limits and reduced-mode policy. | A06–A07 |
 | I-007 | Minimal persisted settings, local history, migration, size and error reporting, deletion and alert reservation store. | A06, A13–A14 |
 | I-008 | Qualified Codex reader behind explicit enrollment. No generic model client. | A02, A05–A07, A14 |
-| I-009 | Qualified passive Claude receiver and connection diagnostics. Document opt-in, conflicts and removal. | A03, A06–A07, A14 |
+| I-009 | Claude client-cache watcher (primary) and passive status-line receiver. Connection diagnostics. Document opt-in, conflicts and removal. No endpoint client. | A03, A06–A07, A14, A21 |
 | I-010 | Native startup, single instance, tray proposal, connection settings, display lifecycle, manual visibility and safe exit. Apply the shared visual system to setup and settings. | A01, A13 |
 | I-011 | Rings, dynamic detail rows, elapsed marker, themes, positioning, group drag, pin/menu mapping, accessible motion and UI Automation. Review visual consistency and interrupted transitions. | A04, A08–A09, A12, A12a |
 | I-012 | Fullscreen, lock, resume, automatic resource mode, overrides, recovery and monitoring continuity. | A05, A07, A10 |

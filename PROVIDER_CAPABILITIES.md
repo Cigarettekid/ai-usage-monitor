@@ -46,13 +46,13 @@ After owner plan approval only, run bounded non-production checks using syntheti
 
 Cover Plus/Pro and Claude Pro/Max as initial test candidates where accessible. Simulate free/Go, flexible credits, managed seats, Ultra weekly-only, missing tier and unsupported authentication with synthetic data. A fixture does not qualify a real tier. Publish coverage only for observed combinations. If live evidence is unavailable, mark that combination unverified.
 
-## P-007 proposal · Source matrix (pending owner approval)
+## P-007 · Source matrix (owner decisions Q7, Q9, Q10 of 2026-12-12)
 
 | Source | Provider | Documented | Credentials touched | Freshness | Identity / observation time | Status |
 |---|---|---|---|---|---|---|
-| Status line receiver | Claude | Yes (terminal CLI only) | None | Live while the terminal CLI is used | None / receipt time | Approved design. Not invoked in the VS Code panel (I-000) |
-| Client cache `cachedUsageUtilization` | Claude | No (internal) | None | Hours to days. Refreshed by the official client | `accountUuid` / `fetchedAtMs` | Pending Q7 |
-| `api/oauth/usage` | Claude | No | Reads the OAuth bearer token | On demand, but rate-limited even at long intervals per [#31021](https://github.com/anthropics/claude-code/issues/31021) and onWatch's "~5 requests per token" note | Account / response time | **Gated off.** No authorization mechanism exists (Q9) |
+| Status line receiver | Claude | Yes (terminal CLI only) | None | Live while the terminal CLI is used | None / receipt time | Additional source where available. Not invoked in the VS Code panel (I-000) |
+| Client cache `cachedUsageUtilization` | Claude | No (internal) | None | Hours to days. Refreshed by the official client | `accountUuid` / `fetchedAtMs` | **Primary Claude source for V1.0 (Q7).** Event-driven file monitoring. Refresh behavior is under investigation (I-000b) |
+| `api/oauth/usage` | Claude | No | Reads the OAuth bearer token | On demand, but rate-limited even at long intervals per [#31021](https://github.com/anthropics/claude-code/issues/31021) and onWatch's "~5 requests per token" note | Account / response time | **Disabled (Q9).** Slot kept for the future. No endpoint or authentication code |
 | App-server `account/rateLimits/read` | Codex | Yes | None (the official client authenticates) | On demand, about 0.8 s (I-000) | `accountId`, `userId` / read time | Approved design |
 | App-server `account/rateLimits/updated` | Codex | Yes | None | Push, while a session is open | Same session | Cross-process coverage unverified (I-002) |
 | `chatgpt.com/backend-api/wham/usage` (used by onWatch) | Codex | No | Reads and rotates `auth.json` | On demand | Account | **Rejected** |

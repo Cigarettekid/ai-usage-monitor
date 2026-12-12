@@ -1,5 +1,19 @@
 # Owner decisions
 
+## 2026-12-12 · owner decisions Q7, Q9, Q10, Q11
+
+- **Q7 approved.** The unofficial VS Code extension usage cache (`cachedUsageUtilization`) is the **primary Claude source for V1.0**, with the status line as an additional source where available.
+- **Q9.** The OAuth usage endpoint stays **disabled** until an acceptable authorization mechanism exists. Preserve the architectural ability to support it later. No endpoint client or authentication code in V1.0, including test builds.
+- **Q10 approved with revisions:**
+  1. Resolve the conflict between the 1- and 3-minute options and the 12-per-hour cap, and distinguish configured from effective intervals.
+  2. Don't overengineer the disabled endpoint. Build reusable scheduling, rate-limit, backoff, breaker and cache-fallback interfaces, and defer endpoint-specific authentication.
+  3. Investigate the VS Code cache's real behavior: update frequency, other windows, terminal, browser and other devices, VS Code closed, the usage view as a refresh trigger, and resets.
+  4. Use event-driven file monitoring instead of polling.
+  5. Keep Claude and Codex fully independent.
+  6. Preserve strict low-resource requirements.
+- **Q11.** Contacting Anthropic or filing a feature request is optional and must not block V1.0.
+- Claude revises P-007 accordingly and Astra reviews it. **No merge or production implementation until final owner approval.**
+
 ## 2026-12-12 · owner request P-007 (proposal, not approval)
 
 The owner prefers independent, account-wide Claude monitoring through `api/oauth/usage`, **only if an acceptable authorization mechanism is established first**. The local VS Code cache stays as a fallback.

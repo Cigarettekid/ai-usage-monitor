@@ -24,14 +24,12 @@ Rounds 1–3 and Q15 are settled. [Owner decisions](DECISIONS.md) also cover pas
 | P13 | Codex helper mode: spawn per read or resident only while active, chosen by measurement | After I-000/I-004 |
 | P14 | Claude Trusted-mode recency window for alerts, proposed 120 s | P-006 review |
 | P15 | Optional once-per-minute GPU utilization sample to help Auto mode detect training | P-006 review |
-| Q7 | **Owner decision.** Use the official client's local usage cache (`cachedUsageUtilization` in `~/.claude.json`, unofficial, read-only) as the primary Claude source, because the status line does not run in the VS Code panel. See the [I-000 report](project/reviews/2026-12-12-I-000-evidence.md). | Before P-005 |
 | Q8 | Optional: retest the status line in a fresh VS Code panel conversation | Owner's choice |
-| Q10 | **Owner decision.** Approve the P-007 per-provider refresh proposal: C1 gated off, C2/C3 event-driven, Claude interval options for C1 only, the 429 design, and Codex event-first with its own backoff. See [architecture](ARCHITECTURE.md) and the [onWatch review](project/reviews/2026-12-12-onwatch-review.md). | Before P-005 |
-| Q11 | Should the owner contact Anthropic support or file a feature request for a documented usage interface or written permission? This is the only path to enabling C1. | Owner's choice |
-| Q9 | **Owner decision.** Claude OAuth usage endpoint. Recommendation: do not adopt; reserve a slot for an official interface; optionally seek Anthropic's written permission. See the [assessment](project/reviews/2026-12-12-oauth-usage-endpoint.md). | Before P-005 |
 | P16 | Codex discovery from versioned VS Code extension folders with an Authenticode check; helper peak gate on private memory, with total working set reported | P-006 review |
 
 ## Resolved or conditional
+
+- Q7, Q9, Q10 (with revisions) and Q11 resolved 2026-12-12. See [decisions](DECISIONS.md). P-007 revision 2 awaits Astra review and final approval.
 
 - P-004a owner responses (Q1–Q6), 2026-12-12: direction approved with targeted revisions. Trusted Single Account default, evidence-conditional fixed Claude cycles, plan-label precedence, milestones with resource gates throughout, I-000 authorized. See [decisions](DECISIONS.md).
 

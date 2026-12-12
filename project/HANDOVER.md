@@ -1,15 +1,15 @@
 # Latest handover
 
-2026-12-12 · Claude Opus · P-007 proposal and onWatch review → owner decisions and Astra review. Branch docs/p-007-provider-refresh, created from docs/p-006-plan-revision at fd4b322. Earlier branches: docs/p-006-plan-revision (P-006, I-000, OAuth assessment) and docs/p-001-v1-planning (P-004, P-004a). Local dev and main at b2fa913. No remote. Check git status and log on resume.
+2026-12-12 · Claude Opus · P-007 revision 2 → Astra review → owner final approval. Branch docs/p-007-provider-refresh (from docs/p-006-plan-revision). Local dev and main at b2fa913. No remote. Check git status and log on resume.
 
-- **Completed this step:** [onWatch source review](reviews/2026-12-12-onwatch-review.md) of v2.15.1 and commit 0ab1009 (read-only clone outside the repository, not built or run). P-007 proposal sections added to [architecture](../ARCHITECTURE.md), [provider matrix](../PROVIDER_CAPABILITIES.md), [UI settings](../UI_DESIGN.md), [security](../SECURITY.md) and [acceptance/test plan](../ACCEPTANCE_CRITERIA.md) (A18–A20). The owner request is recorded as a proposal in [decisions](../DECISIONS.md). Q10 and Q11 added to [open questions](../OPEN_QUESTIONS.md).
-- **Key conclusions:**
-  - No acceptable authorization exists for `api/oauth/usage`, so C1 stays gated off.
-  - onWatch shows the endpoint is only usable through token rotation (its "~5 requests per token" note), which is forbidden.
-  - The Claude interval options apply to C1 only. C2 (client cache, file-event) and C3 (status line) cost nothing between events.
-  - Codex is event-first, but whether notifications cover other processes is unverified (I-002).
-- **Earlier context:** P-006 revision and I-000 report are in REVIEW. The OAuth endpoint assessment leaves Q9 open. ~/.claude/settings.json was restored after I-000 (hash verified).
-- **Tests:** documentation only. git diff --check run before commit.
-- **Owner decisions needed:** Q7, Q9, Q10, Q11, then revision-specific P-005. Branch integration needs separate approval.
-- **Astra next:** review the P-006 handoff, then the P-007 sections (breaker thresholds, budget of 12 per hour, C2 file-event design, Codex notification question).
-- **Stop before implementation.** No authentication mechanism or I-001 work.
+- **Owner decisions recorded:** Q7 (client cache primary), Q9 (endpoint disabled; no endpoint or authentication code, including test builds), Q10 (approved with six revisions, all applied), Q11 (Anthropic contact optional, non-blocking).
+- **Revision 2:**
+  - Reusable resilience components, one instance per source.
+  - The budget derives from the configured interval, so the 1- and 3-minute options are consistent. Configured and effective intervals are both shown.
+  - The C2 cache watcher is event-driven (parent-folder change notifications, filtered on `fetchedAtMs`). The Claude interval setting is hidden in V1.0.
+  - Codex keeps its own instances.
+  - New A21 and I-005a, revised A18, new I-000b.
+- **Cache observation:** `fetchedAtMs` stayed at 18:43:34 UTC from session start through 20:09 UTC despite heavy use, while the file itself was rewritten often. Freshness labels must expect stale data. I-000b will test the refresh triggers.
+- **The owner asked for a working endpoint test client.** Declined: it would require reading the Claude login token and calling the private endpoint as a third-party app. Q9 also keeps the endpoint disabled.
+- **Next:** Astra reviews the [P-007 handoff](handoffs/2026-12-12-P-007.md) and the P-006 handoff. The owner schedules I-000b steps. Then final approval (P-005).
+- **Tests:** documentation only. git diff --check run before commit. No merge, push or production code.
