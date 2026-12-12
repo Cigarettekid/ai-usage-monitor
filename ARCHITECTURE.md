@@ -24,6 +24,7 @@ One interactive, standard-user instance per logon session. Duplicate launches si
                                                         └─ local writer → alert decisions
 
 - UI thread owns windows, tray, accessibility and device resources. Paint invalidated regions on changes only. Recreate resources after device loss. Use a cheap solid fallback during faults.
+- Prefer compositor-driven opacity and translation for short visible transitions. Redraw changing arcs only while necessary. Keep one cancellable transition per property, driven by monotonic elapsed time. Stop frame callbacks on completion, reduced motion, hiding or device loss. Presentation never changes the verified model, input timing or alert logic.
 - Coordinator serializes state transitions, deduplicates requests and schedules the next due event. Background work never waits on the UI. Bounded queues coalesce paints and redundant reads. Overflow invalidates continuity and requires resynchronization before alerts.
 - At most one read per provider, one heavy helper at a time. Bounded worker I/O, cancellation and shutdown deadlines. Cancel owned work on disconnect, user switch or exit. Increment a connection generation and reject late replies. Release helper, pipe, tray and device handles. No catch-up loop.
 - One local writer applies observations and alert keys transactionally. Dispatch notifications only after durable reservation. On storage failure continue live display with an explicit warning and suppress unrecordable alerts. See [storage and security](SECURITY.md).

@@ -37,6 +37,7 @@ Planner must verify supported provider interfaces, authentication, quota semanti
 ## Round 2 — confirmed scope and priorities
 - Per connected provider: a dual concentric ring group, outer ring five-hour quota consumed, inner ring weekly quota consumed, provider icon in center. Stack groups vertically at top-right; only connected providers appear. Other quota semantics must be supported honestly. Appearance configurable; dual rings are the primary design.
 - User-selectable Light, Dark and Transparent/Frosted Glass themes.
+- Owner refinement, 2026-12-12. Apply a cohesive, Apple-inspired minimalist look and fluid motion across the widget, popups, notices and settings. Preserve low overhead at rest and during games and training.
 - Notifications for quota thresholds, excessive consumption pace and quota reset. Thresholds user-configurable; defaults and cooldowns TBD.
 - One account per provider; local-only data storage, retain history indefinitely with manual deletion.
 - V1.0 widget only: provider connection/settings, floating ring groups, hover details, adaptive background collection, auto-start, notifications, local persistence. No web dashboard or detailed analytics UI in V1.0. Collect verified history/metrics where low-cost and useful; planner to decide exact collection scope. Later dashboard includes selected token/cost/model/project/history/forecast features where available.

@@ -6,6 +6,7 @@ Owner priority: minimize resource impact while gaming, training models and codin
 - Total process-tree idle working set below 50 MB preferred; report private bytes and shared working set separately; include helper processes.
 - Idle CPU below 0.5% average of total machine CPU; near-zero idle GPU activity.
 - No constant animation/render loop or continuous screen capture. Event-driven painting and infrequent timer updates.
+- Smooth, brief visible transitions are an owner requirement. Measure first response, frame pacing, completion and return to idle separately. No recurring animation work while idle or hidden.
 - Adaptive polling, backoff, no paid inference, avoid resident browser if feasible. Batch writes, compact local history, no silent deletion.
 - Required automatic and manual low-resource mode: slower polling, reduced visual effects and no unnecessary repainting; preserve freshness labels.
 

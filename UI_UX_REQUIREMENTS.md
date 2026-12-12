@@ -1,6 +1,7 @@
 # Floating widget UX — v0.5
 
 ## Confirmed requirements
+- Owner refinement, 2026-12-12. Make the entire UI feel simple, polished and fluid, with Apple-inspired visual restraint. Opening and dismissing windows and popups should feel particularly smooth. Preserve responsive input and the existing resource goals. See [proposed motion and styling](UI_DESIGN.md).
 - Small draggable vertical stack of provider ring groups at top-right by default; popup opens to its lower-left on hover.
 - Reference: assets/claude_usage_reference.png. Preserve the visual principle, not necessarily exact styling.
 - Each provider shows detected plan and all relevant quota windows. Each bar uses fill for percent consumed and a thin marker for percent of cycle elapsed. Display reset date/time and elapsed duration (e.g. Now: 12 min of 5 hr, Now: day 5 of 7). Percent remaining may be secondary, clearly labeled.

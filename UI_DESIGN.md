@@ -2,6 +2,31 @@
 
 P-004 · 2026-12-12 · The [owner decisions](DECISIONS.md) govern scope and input. Dimensions, timing, tray, menu details and visual treatments below are proposed defaults.
 
+## Visual direction and motion
+
+**Owner direction** · Apple-inspired simplicity and fluid motion across the app, especially when opening a window. Use original Windows-native styling. The following visual and timing values are candidates for testing.
+
+### Visual system
+
+- Start with a quiet silhouette. Keep the floating stack free of permanent labels, panels and shadows around each ring. In details, lead with the provider and the two percentages. Keep plan, scope, reset and freshness readable in a lower visual tier. Give stale or uncertain readings explicit text next to the affected value.
+- Use a 4 DIP spacing grid, 16 DIP popup padding, 12 DIP between related rows and 20 DIP between sections. Try 16 DIP outer corners, a subtle one-pixel edge and one soft shadow. Separate rows with whitespace. Reserve dividers for distinct groups. Keep glass subtle so text stays crisp.
+- Use the Windows system sans serif, semibold 16 DIP headings, 14 DIP values and 13 DIP supporting labels at default scale. Right-align percentages with tabular digits. Keep icon strokes, corner treatment, focus rings and spacing consistent in settings, setup, confirmations and notices. Reserve strong color for usage, selection and warnings. Keep all three themes recognizably related.
+
+### Motion choreography
+
+| Action | Proposed response |
+|---|---|
+| Reveal details after hover dwell | Lay out at final size and position before the first frame. Fade in while moving 6 DIP away from the icon toward the final anchor over 160 ms. Ease out with a quick start and gentle stop. Mirror direction when placement flips. Keep text at its final scale. |
+| Leave or dismiss | After the normal hover grace period, fade out toward the icon over 110 ms. Escape bypasses the grace period. Re-entry reverses smoothly from the current position and opacity. |
+| Switch provider or pin | Keep the shell stable when space permits. Replace the provider and its values together. Use a 100 ms reveal for incoming content and a subtle pin-state fade. Never blend two providers' numbers or reopen the entire popup to pin it. |
+| Refresh a ring or bar | Ease the arc or fill to the new value over 180 ms only for comparable fresh readings within the same cycle. Update numeric text and accessibility values immediately. Snap on reset, stale data, uncertainty, identity change or correction. Never animate through invented values on startup. |
+| Drag and release | Cancel transitions on capture for a drag. Follow the pointer directly. No trailing movement, inertia or spring overshoot. Clamp the group once at release. |
+| Settings, menus and notices | Respect native window and menu transitions. Use one 140–180 ms entrance for custom panels and short fades for state feedback. Avoid double-animation, bouncing, pulsing and repeated attention effects. |
+
+Use elapsed time and display-paced presentation during active transitions only. Input always takes precedence. Retarget interrupted transitions from their current visual state and drop obsolete frames. Keep hit testing aligned with the visible surface and preserve the hover corridor. Switching providers, closing or dragging must never wait for a transition to finish. Use cached view state so reveal does not wait for provider I/O.
+
+Honor the Windows animation preference. When animations are disabled or Low Resource Mode is active, show final states immediately. On fullscreen entry, hide immediately and cancel all visual work. No animation timers or repeating renders when settled.
+
 ## What appears
 
 Start at the top right of the primary monitor's work area with a 16 DIP inset. Each connected provider has one 44 DIP square hit target. Stack them vertically with 8 DIP gaps. A connection is an enabled, enrolled source, including a temporarily offline source. Never show disconnected placeholders. A proposed tray menu provides Show/Hide, Connect, Settings, Refresh eligible sources and Quit. With no connections, explain setup through settings. Closing details or hiding the widget leaves collection running.
@@ -55,7 +80,7 @@ Keep separate manual visibility, fullscreen suppression and resource mode flags.
 - Observe foreground, minimize and relevant bounds changes with out-of-context [WinEvents](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwineventhook). Debounce repeats, sample on entry/resume/display changes and before notices. Combine [shell notification state](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/ne-shellapi-query_user_notification_state) with visible foreground frame covering its monitor within 2 physical pixels. Exclude shell desktop, own windows and minimized windows. Compare monitor bounds, not merely work area. Treat borderless coverage conservatively even for non-games. Test taskbar auto-hide, multi-monitor and exclusive modes. No injected code, capture or game-process scans.
 - Immediately suppress on a fullscreen candidate on any foreground monitor. Recheck after 500 ms and restore after 3 s continuously clear. Use a 5 s fallback check for missed foreground transitions, coalesced with other wakes. Also suppress notices on lock, presentation, shell refusal or unknown notification state. Monitoring and freshness accounting continue. Do not activate a window over a game.
 - Propose Auto / Force Low / Normal. Auto enters reduced mode on fullscreen or an OS [power-saving signal](https://learn.microsoft.com/en-us/windows/win32/power/power-setting-guids), exits after 60 s clear. Force Low persists through recovery. Normal overrides power saving only. Fullscreen always enforces reduced work and suppression. For training without a reliable OS signal use Force Low. Do not run a continuous GPU/process detector.
-- Reduced mode uses the [slower scheduler](ARCHITECTURE.md), solid backgrounds, coalesced writes and zero hidden paints. No animation in any mode.
+- Reduced mode uses the [slower scheduler](ARCHITECTURE.md), solid backgrounds, immediate state changes, coalesced writes and zero hidden paints.
 
 ## Appearance and accessibility
 

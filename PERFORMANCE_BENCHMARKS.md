@@ -13,7 +13,8 @@ Use decimal MB for memory and traffic. CPU is total user + kernel seconds divide
 | Metric | Proposed gate |
 |---|---|
 | Warm idle, hidden and reduced | Each run averages <50 MB summed working set, <0.5% CPU, <0.1 percentage point incremental GPU activity. Include scheduled reads. Also report between-read residency. |
-| Active reads and interaction | Full tree peak ≤150 MB and rolling 10 s CPU ≤3% of machine. No persistent helper after read. Hover visible within 100 ms p95 after dwell, pointer-to-paint ≤33 ms p95 during drag. |
+| Active reads and interaction | Full tree peak ≤150 MB and rolling 10 s CPU ≤3% of machine. No persistent helper after read. First visible popup frame within 100 ms p95 after dwell, pointer-to-paint ≤33 ms p95 during drag. |
+| Motion quality | At fixed 60 Hz and an available 120 Hz or higher refresh rate, target p95 presented-frame interval ≤1.5 refresh periods during uninterrupted transitions. Flag gaps over two periods. Reach the final state within the designed duration plus two refresh periods from first frame. Zero recurring animation wakes after settling. |
 | Idle disk and network | ≤5 MB physical writes/hour and ≤2 MB attributed traffic/hour in idle test. Separately report reads, write amplification, helper traffic and request count. Zero paid calls, zero independent Claude polls and no idle animation. |
 | Fullscreen and training | No visible widget or notices during confirmed fullscreen. Monitoring continues. No hidden paints. Median paired gaming p99 frame-time increase and training throughput loss each ≤1%. Reduced-mode CPU, memory and GPU pass idle targets during steady workload. |
 | Reliability | No orphan process or unbounded queue. After warm-up ≤5 MB private-byte growth over 8 h at comparable quiescent points, stable handle count, no periodic retry storm. Confirm expected historical growth separately. |
@@ -33,7 +34,7 @@ The peak ceiling is a hypothesis, especially for Codex startup. If it fails, fir
 | Cold launch and login | 10 separate launches, no warm-up | Time to first usable icon or setup, startup impact and single instance |
 | Idle visible, hidden, reduced | 60 min each, two enrolled sources | Scheduled reads, wakes, stale transitions, unchanged writes, peak helper |
 | Active and errors | 30 min normal cadence plus accelerated offline fixtures | Timeout, 429, malformed, missing client, passive bursts, retry and cancellation |
-| Hover, pin, drag | 10 min, 30 interactions of each type | Latency, capture, device loss, mixed DPI, all themes and glass fallback |
+| Hover, pin, drag and window motion | 10 min, 30 interactions of each type per tested refresh rate | Measure first frame, frame intervals and completion separately. Test rapid reversal, settings windows, notices, arc updates, mixed DPI, device loss, all themes, glass fallback and reduced motion. |
 | Sleep, resume, clock and network | 5 cycles spanning simulated reset with 2 min observation after each | No catch-up burst, expired data cleared, one eligible recheck |
 | Game | 30 min each exclusive and borderless, multiple entry/exit events | Frame-time p50/p95/p99, suppression latency, restore and notification count |
 | Training | 30 min steady CPU-bound and GPU-bound local jobs, Auto and Force Low | Throughput, VRAM contention, allocation failures and interaction spikes |

@@ -1,5 +1,9 @@
 # Owner decisions
 
+## 2026-12-12 · visual and motion refinement
+
+The owner wants a polished, Apple-inspired minimalist visual style across V1.0 and fluid transitions throughout, especially when opening windows and popups. This supersedes the earlier design proposal to disable all animation. Retain the resource, accessibility and fullscreen constraints. Exact styling, timings and performance thresholds in [UI design](UI_DESIGN.md) remain proposals. Plan approval is still pending.
+
 ## 2026-12-12 · owner responses after Round 3
 
 These decisions supersede earlier deferrals, including the original planning prompt.

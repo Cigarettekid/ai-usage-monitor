@@ -18,17 +18,17 @@ IDs map to [acceptance tests](ACCEPTANCE_CRITERIA.md). Each row has a separate r
 | I-001 | Qualification harness with fake transport, deterministic clocks, synthetic valid, partial, duplicate, conflicting and malicious input. Confirm Windows toolchain and dependency review. | A02–A07, A14 fixture baseline |
 | I-002 | Codex read-only qualification report. Check login type, plan, buckets, context identity, stale/reset handling, helper lifetime, network and parity. | F1–F4, A02, A06, A14 |
 | I-003 | Passive Claude qualification report. Test absent and repeated windows, existing status configuration, session isolation, spoofing and age limits. | F1–F4, A03, A06, A14 |
-| I-004 | Disposable native window, DPI/keyboard/accessibility and memory probe. Measure both helpers and cold versus quiescent costs. Record feasibility decision. | F5, A09, A12, A15 early measurements |
+| I-004 | Disposable native window, popup motion, DPI/keyboard/accessibility and memory probe. Measure both helpers and cold versus quiescent costs. Record feasibility decision. | F5, A09, A12, A12a, A15 early measurements |
 | I-005 | Production boundary begins only after feasibility review. Implement pure normalized types, binding generation, deduplication, freshness and reset math. | A02–A06 |
 | I-006 | Cancellable adapter interfaces, scripted fake provider and single coordinator with backoff, rate limits and reduced-mode policy. | A06–A07 |
 | I-007 | Minimal persisted settings, local history, migration, size and error reporting, deletion and alert reservation store. | A06, A13–A14 |
 | I-008 | Qualified Codex reader behind explicit enrollment. No generic model client. | A02, A05–A07, A14 |
 | I-009 | Qualified passive Claude receiver and connection diagnostics. Document opt-in, conflicts and removal. | A03, A06–A07, A14 |
-| I-010 | Native startup, single instance, tray proposal, connection settings, display lifecycle, manual visibility and safe exit. | A01, A13 |
-| I-011 | Rings, dynamic detail rows, elapsed marker, themes, positioning, group drag, pin/menu mapping and UI Automation. | A04, A08–A09, A12 |
+| I-010 | Native startup, single instance, tray proposal, connection settings, display lifecycle, manual visibility and safe exit. Apply the shared visual system to setup and settings. | A01, A13 |
+| I-011 | Rings, dynamic detail rows, elapsed marker, themes, positioning, group drag, pin/menu mapping, accessible motion and UI Automation. Review visual consistency and interrupted transitions. | A04, A08–A09, A12, A12a |
 | I-012 | Fullscreen, lock, resume, automatic resource mode, overrides, recovery and monitoring continuity. | A05, A07, A10 |
 | I-013 | Configurable quota crossings, pace and reset rules, deduplication and final suppression checks. | A05–A06, A10–A11 |
-| I-014 | Integrate and profile complete workloads. Correct failures, repeat checks and document unsupported combinations. | A01–A15 |
+| I-014 | Integrate and profile complete workloads, including A12a motion checks. Correct failures, repeat checks and document unsupported combinations. | A01–A15 |
 | I-015 | Approved delivery format, dependency inventory, install and upgrade rehearsal, signed candidate and release review. | A16 plus affected regression cases |
 
 ## Eight metric categories
