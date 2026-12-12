@@ -45,10 +45,10 @@ Planner must verify supported provider interfaces, authentication, quota semanti
 ## Round 3 — owner decisions
 - Q13: Drag the entire vertical stack as one group; preserve relative positions.
 - Q14: Automatically hide widget and suppress notifications during fullscreen games; continue monitoring. Restore visibility after exit, respecting prior manual visibility.
-- Q15: DEFERRED. Pin/unpin was selected provisionally but is NOT approved. Astra must discuss left-click alternatives with owner before finalizing.
+- Q15 was resolved after Round 3. See [owner decisions](DECISIONS.md) for the approved click and keyboard mapping.
 - Q16: User-adjustable icon size and spacing.
 - Q17: User-configurable quota notification thresholds with sensible defaults.
 - Q18: Both automatic and manual Low Resource Mode controls.
 
 ## Development governance (owner requirement)
-Maintain shared, version-controlled project knowledge for Codex and Claude, including status, tasks, decisions, handovers and documented test evidence. Codex must bootstrap local Git and both agents must follow the shared Git workflow. See PROJECT_WORKFLOW.md and GIT_WORKFLOW.md. Q15 remains deferred. This does not expand V1.0 product scope.
+Maintain shared, version-controlled project knowledge for Codex and Claude, including status, tasks, decisions, handovers and documented test evidence. Codex must bootstrap local Git and both agents must follow the shared Git workflow. See PROJECT_WORKFLOW.md and GIT_WORKFLOW.md. This does not expand V1.0 product scope.

@@ -5,4 +5,4 @@
 - Preserved 21 original files. Inspected identity, ignore coverage, staged summary and reference image. git diff --cached --check passed. No product tests.
 - Checkpoint edits cover .gitignore, CLAUDE.md, GIT_WORKFLOW.md and project records. Only intended documentation changes present at preparation. Verify status and history on resume.
 - Workflow checkpoint 735f286. P-002 [provider review](../PROVIDER_CAPABILITIES.md) and index now prepared. No live calls. Owner discussion requested for Q15, passive Claude coverage and P09, no choice assumed.
-- Next prepare P-004 including the referenced benchmark document. Owner plan approval required before implementation.
+- Subsequent checkpoint 1c0ece7. Owner resolved Q15, P02 and P09. Local dev created at b2fa913. Updated instructions, requirements, workflows, provider guidance and records. Next prepare P-004 including the referenced benchmark document. Owner plan approval required before implementation.

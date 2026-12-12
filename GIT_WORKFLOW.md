@@ -3,12 +3,12 @@
 ## Bootstrap (Codex/Astra)
 Inspect the project directory and `git status` / `git rev-parse --show-toplevel` first. Do not initialize inside an unrelated parent repository or overwrite existing Git history. If no repository exists, initialize a local Git repository with main (`git init -b main`, or compatible equivalent). Verify Git identity; ask owner if missing rather than inventing it. Review .gitignore, inspect staged diff and check for secrets before staging the initial project documentation. Create a baseline documentation commit. Report repo path, branch, commit and status. Do not create a remote or push until owner approves hosting, name and visibility; recommend private if a remote is desired. Never overwrite an existing remote.
 
-## Branching proposal (Astra to confirm with owner)
-Use main for stable reviewed releases, dev for integration, and short-lived `feat/<task-id>-<slug>`, `fix/<task-id>-<slug>`, `docs/<task-id>-<slug>` branches from dev. Bootstrap main/dev as needed after confirming the policy. For a tiny solo project Astra may propose a simpler main + task-branch model; document approval before changing the policy. Prefer PRs into dev and reviewed release PRs into main. For local-only Git use equivalent documented review and owner-approved merges. Remote branch protection and CI are configured only when available/authorized; do not claim they exist merely because policy requires them.
+## Approved local branches · P09 · 2026-12-12
+Use main for stable reviewed releases, dev for integration, and short-lived `feat/<task-id>-<slug>`, `fix/<task-id>-<slug>`, `docs/<task-id>-<slug>` branches from dev. Start task branches at dev. Prefer PRs into dev and reviewed release PRs into main. For local-only Git use equivalent documented review and owner-approved merges. Remote branch protection and CI are configured only when available/authorized; do not claim they exist merely because policy requires them.
 
 ## Local review and release proposal
 
-The baseline is on main. The planning branch starts there pending P09. If dev is approved, create it at the reviewed baseline before integrating planning. If direct review into main is approved, use the same checks on each task. Never infer merge approval from permission to write a plan.
+The planning branch and dev share the original main baseline. Review planning into dev first. Never infer merge approval from permission to write a plan.
 
 1. Record task, base and head hashes. Inspect `git diff <base>...HEAD` and run `git diff --check <base>...HEAD`. Check links, ignore coverage and staged contents for sensitive data. Use the [review template](.github/pull_request_template.md) locally under project/reviews/ too.
 2. Have an independent reviewer record findings by severity, fixes and retest evidence. Block on data leakage, misleading usage, release gate failures and unaddressed regressions. Obtain owner merge approval. Integrate the reviewed head only. Re-review changes after resolving conflicts.

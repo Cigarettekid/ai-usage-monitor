@@ -1,23 +1,25 @@
-# Open Questions — v0.5
+# Decision queue
 
-Owner questionnaire Q1–Q14 and Q16–Q18 are resolved. Q15 is deferred, not approved. Do not re-ask confirmed decisions. Research questions use P-prefixed IDs to avoid collisions.
+Rounds 1–3 and Q15 are settled. [Owner decisions](DECISIONS.md) also cover passive Claude observations and the local Git model. No outstanding questionnaire items. P identifiers below track research and plan choices.
 
-| ID | Remaining question | Status |
+## Needs owner review
+
+| ID | Recommendation or evidence needed | When |
 |---|---|---|
-| Q15 | Provider icon left-click and right-click interaction | Owner discussion with Astra required |
-| P01 | Exact subscription tiers for test coverage and manual fallback | Planner research / owner if needed |
-| P02 | Authorized provider interfaces and account-wide availability | Planner research |
-| P03 | Fullscreen detection, notification suppression/recovery, low-resource triggers and overrides | Planner proposal |
-| P04 | Default thresholds, pace tolerance and reset notification cooldown | Planner proposal |
-| P05 | V1.0 historical collection scope, storage growth and export | Planner proposal |
-| P06 | Framework, resource budgets, polling/backoff and measurement | Planner proposal |
-| P07 | Distribution, licensing and installer/update strategy | Open |
-| P08 | Alternative icon styles in V1.0 or later; opacity and size defaults | Planner proposal |
+| P01 | Use accessible test tiers and synthetic variants per [provider qualification](PROVIDER_CAPABILITIES.md). Offer a manual display label for unknown plan. | Review with plan, qualify per release |
+| P03 | Foreground and shell signals for fullscreen, conservative suppression, automatic power saving plus manual override. | Review with UI and performance plan |
+| P04 | Default 75/90/100% consumed thresholds, configurable. Pace and reset rules require trusted windows. | Review with architecture |
+| P05 | Retain compact verified quota changes indefinitely, support deletion. Defer export and raw analytics. | Review with privacy strategy |
+| P06 | Native Windows prototype, initial Windows 11 x64 qualification, benchmark gates and adaptive intervals. | Review with architecture before coding |
+| P07 | Per-user signed package, manual updates initially. Confirm supported Windows builds, distribution channel, publisher, licensing and signing arrangements. | Target before qualification, distribution before packaging |
+| P10 | Stay local. If hosting is ever requested, propose private and confirm destination, visibility and permissions. | Only on explicit request |
+| P11 | Keep canonical root requirements and designs, indexed references, locked dependencies and local Windows checks. | Plan review |
+| P08 | Adjustable dual rings and three themes first. Additional layouts later. | Review with UI |
 
-## Q15 — dedicated discussion brief
-Compare left-click to pin/unpin the hover popup, open provider settings, request manual refresh, or do nothing (hover only). Consider right-click context menu as an optional way to expose secondary actions, not an approved final mapping. Also consider combining actions without clutter. Evaluate discoverability, accidental clicks during drag, keyboard accessibility, popup focus/dismissal, refresh rate limits, and interaction during fullscreen/low-resource mode. Provide concrete interaction sequences and a recommended mapping with tradeoffs. Ask owner to approve before finalizing; do not treat pin/unpin as confirmed or implement an irreversible choice. Hover behavior remains confirmed.
+## Resolved or conditional
 
-## Workflow questions (not blockers for local bootstrap)
-- P09: Confirm proposed branch/review model (main/dev/task branches or simpler alternative).
-- P10: Remote repository desired? Hosting, owner/name, visibility and permissions require approval before creation/push. Local Git is confirmed.
-- P11: Final documentation organization and stack-specific ignore/CI settings, to be proposed by Astra.
+- Q15 — owner selected left-click pin/unpin with a secondary menu on 2026-12-12. Design rationale belongs in the UI plan.
+- P02 — passive Claude fallback accepted subject to F1–F5. Auth binding, scope, field stability, exact reset semantics, rate limits and process costs still require evidence. A failed gate returns to review.
+- P09 — task branches → dev → main, with review and owner approval. See [Git workflow](GIT_WORKFLOW.md).
+
+Plan approval is a distinct decision tracked as P-005. No open research question grants implementation permission.

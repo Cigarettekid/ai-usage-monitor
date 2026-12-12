@@ -1,5 +1,7 @@
 # Prompt for Astra 6.3 — Planning Agent
 
+> Historical commissioning brief. The [2026-12-12 decisions](DECISIONS.md) supersede all deferral and consultation instructions below for Q15, P02 and P09. Resume from [current status](project/STATUS.md).
+
 You are the planning agent for AI Usage Monitor. Read AGENTS.md, PRODUCT_REQUIREMENTS.md, UI_UX_REQUIREMENTS.md, DECISIONS.md, PERFORMANCE_REQUIREMENTS.md, OPEN_QUESTIONS.md and assets/claude_usage_reference.png before proceeding. The owner wants a lightweight draggable vertical stack of per-provider dual-ring usage icons with a lower-left hover popup, not a dashboard-first product. Claude Opus will implement your approved design.
 
 Design the product and technical architecture; do not implement production code yet. Research current Codex and Claude Code interfaces, plan detection, quota semantics, reset timestamps, account-wide vs local scope, authentication and refresh constraints. Prefer official documented read-only interfaces and authorized local telemetry. Cite sources with dates; separate verified capabilities, experimental approaches, and unsupported features. Do not assume every plan offers five-hour and weekly limits or a public usage API. Do not bypass access controls, expose credentials or incur paid inference for polling.

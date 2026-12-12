@@ -1,4 +1,15 @@
-# Owner decisions — Rounds 1–3
+# Owner decisions
+
+## 2026-12-12 · owner responses after Round 3
+
+These decisions supersede earlier deferrals, including the original planning prompt.
+
+- **Q15 resolved.** Hover shows details. Left-click pins or unpins them. Drag cancels activation. Enter mirrors left-click, Escape dismisses. Right-click or Shift+F10 opens a secondary menu with refresh and settings. Fullscreen hides details and Low Resource Mode preserves refresh limits.
+- **P02 resolved conditionally.** Accept passive Claude readings for V1.0, subject to verification. Monitoring continues when idle, age stays visible, and alerts and durable history are withheld when identity or freshness cannot be verified. No independent Claude background fetch is assumed.
+- **P09 resolved.** Keep main stable. Review short-lived task branches into dev and review releases from dev into main. Owner approval is required for merges. No remote or push authorized.
+- These choices do not approve a technology stack, proposed defaults, benchmarks, implementation plan, merge or release.
+
+## Earlier rounds
 
 Round 2 supersedes Round 1 release scope where inconsistent.
 - Long-term hybrid application; V1.0 widget only, web dashboard later.

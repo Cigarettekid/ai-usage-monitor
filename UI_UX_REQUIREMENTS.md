@@ -32,14 +32,14 @@
 ## Round 2 interaction requirements
 - Only connected providers appear. Adding/removing a provider adds/removes its own ring group; stack vertically. Hover opens that provider’s details, not a combined dashboard.
 - Three selectable themes: Light, Dark, Transparent/Frosted Glass. Avoid continuous screen capture/blur; gracefully fall back to inexpensive composition if needed.
-- Configurable icon appearance; alternative layouts are optional and should not delay the primary dual-ring design. Size and spacing are adjustable; drag the whole stack. Exact defaults, opacity and click behavior are open.
+- Configurable icon appearance; alternative layouts are optional and should not delay the primary dual-ring design. Size and spacing are adjustable; drag the whole stack. Dimensions and opacity defaults remain proposals.
 - Render consumed quota clockwise from top as proposed default; clearly label consumed vs remaining in popup.
 - Notifications for quota thresholds, pace and reset; deduplicate and avoid repeated alerts on stale data.
 
 ## Round 3 — owner decisions
 - Q13: Drag the entire vertical stack as one group; preserve relative positions.
 - Q14: Automatically hide widget and suppress notifications during fullscreen games; continue monitoring. Restore visibility after exit, respecting prior manual visibility.
-- Q15: DEFERRED. Pin/unpin was selected provisionally but is NOT approved. Astra must discuss left-click alternatives with owner before finalizing.
+- Q15 was resolved after Round 3. See [owner decisions](DECISIONS.md) for the approved click and keyboard mapping.
 - Q16: User-adjustable icon size and spacing.
 - Q17: User-configurable quota notification thresholds with sensible defaults.
 - Q18: Both automatic and manual Low Resource Mode controls.
