@@ -1,5 +1,17 @@
 # Owner decisions
 
+## 2026-12-12 · P-005 final plan approval
+
+The owner states that the owner and Astra both approve the entire plan, and authorizes coding. The approved revision is **ee28029** on docs/p-007-provider-refresh: P-004 as amended by P-006 and P-007 revision 2, plus the [Astra review](project/reviews/2026-12-12-P-007-astra.md) notes. Those notes are:
+- manual reads share the interval budget (at most 60 starts per hour at 1 min);
+- the breaker opens after 3 consecutive transient failures, then allows a single delayed probe;
+- the 120 s recency window is measured from observation time;
+- check the account before comparing cache fetch times;
+- Codex uses per-read launches from the discovered extension;
+- I-000b runs alongside qualification and includes a terminal session.
+
+The approved planning branch integrates into dev by fast-forward. Implementation proceeds task by task from dev per the [roadmap](IMPLEMENTATION_PLAN.md). Merging each task into dev still requires review and owner approval. No remote or push is authorized.
+
 ## 2026-12-12 · owner decisions Q7, Q9, Q10, Q11
 
 - **Q7 approved.** The unofficial VS Code extension usage cache (`cachedUsageUtilization`) is the **primary Claude source for V1.0**, with the status line as an additional source where available.
