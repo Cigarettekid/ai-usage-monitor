@@ -29,18 +29,18 @@ Planner must verify supported provider interfaces, authentication, quota semanti
 
 ## Owner-confirmed interaction and quota requirements
 - Small usage-representing icon defaults to top-right of screen; draggable.
-- Hover opens a compact popup below and to the left of the icon.
+- Hover sweeps the remaining-quota arcs. Left-click opens details with a Pin/Unpin button.
 - Claude-style progress bars show consumed quota and a distinct elapsed-cycle marker on the same scale; show reset time and elapsed time labels.
 - Automatically detect the active user plan where reliable metadata is available and adapt usage windows and quota semantics to it. Do not assume all plans share 5-hour and weekly limits.
 - See UI_UX_REQUIREMENTS.md for details and proposed defaults.
 
 ## Round 2 — confirmed scope and priorities
-- Per connected provider: a dual concentric ring group, outer ring five-hour quota consumed, inner ring weekly quota consumed, provider icon in center. Stack groups vertically at top-right; only connected providers appear. Other quota semantics must be supported honestly. Appearance configurable; dual rings are the primary design.
+- Per connected provider: a dual concentric ring group, outer ring five-hour quota remaining, inner ring weekly quota remaining, provider icon in center. Stack groups vertically at top-right; only connected providers appear. Other quota semantics must be supported honestly. Appearance configurable; dual rings are the primary design.
 - User-selectable Light, Dark and Transparent/Frosted Glass themes.
 - Owner refinement, 2026-12-12. Apply a cohesive, Apple-inspired minimalist look and fluid motion across the widget, popups, notices and settings. Preserve low overhead at rest and during games and training.
 - Notifications for quota thresholds, excessive consumption pace and quota reset. Thresholds user-configurable; defaults and cooldowns TBD.
 - One account per provider; local-only data storage, retain history indefinitely with manual deletion.
-- V1.0 widget only: provider connection/settings, floating ring groups, hover details, adaptive background collection, auto-start, notifications, local persistence. No web dashboard or detailed analytics UI in V1.0. Collect verified history/metrics where low-cost and useful; planner to decide exact collection scope. Later dashboard includes selected token/cost/model/project/history/forecast features where available.
+- V1.0 widget only: provider connection/settings, floating ring groups, click-open details, adaptive background collection, auto-start, notifications, local persistence. No web dashboard or detailed analytics UI in V1.0. Collect verified history/metrics where low-cost and useful; planner to decide exact collection scope. Later dashboard includes selected token/cost/model/project/history/forecast features where available.
 - Minimize total CPU, RAM, GPU, disk and network overhead, particularly during gaming and model training. Avoid continuous rendering, background browser processes where feasible and paid model calls. See PERFORMANCE_REQUIREMENTS.md.
 
 ## Round 3 — owner decisions

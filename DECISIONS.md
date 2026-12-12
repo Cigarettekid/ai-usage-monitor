@@ -1,5 +1,9 @@
 # Owner decisions
 
+## 2026-12-12 · I-004 interaction update, superseding Q15
+
+Hover animates the selected provider’s remaining-quota rings only. Left-click opens details. Pin and Unpin belong inside the panel. Preserve the right-click menu and add widget sizing. Astra takes over coding from Claude on the existing spike.
+
 ## 2026-12-12 · owner UI directions during the I-004 spike
 The owner gave these directions while reviewing the spike. Claude applied them in the spike only; the production design (UI_DESIGN.md) still needs an Astra revision.
 - **Order of work:** UI first; the Claude refresh logic is revisited afterwards. Only `/usage` refreshes the Claude cache (both refreshes on 2026-12-12 were owner-typed).

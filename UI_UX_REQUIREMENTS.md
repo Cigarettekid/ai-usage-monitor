@@ -2,7 +2,7 @@
 
 ## Confirmed requirements
 - Owner refinement, 2026-12-12. Make the entire UI feel simple, polished and fluid, with Apple-inspired visual restraint. Opening and dismissing windows and popups should feel particularly smooth. Preserve responsive input and the existing resource goals. See [proposed motion and styling](UI_DESIGN.md).
-- Small draggable vertical stack of provider ring groups at top-right by default; popup opens to its lower-left on hover.
+- Small draggable vertical stack of provider ring groups at top-right by default; left-click opens details. Hover only animates the selected rings.
 - Reference: assets/claude_usage_reference.png. Preserve the visual principle, not necessarily exact styling.
 - Each provider shows detected plan and all relevant quota windows. Each bar uses fill for percent consumed and a thin marker for percent of cycle elapsed. Display reset date/time and elapsed duration (e.g. Now: 12 min of 5 hr, Now: day 5 of 7). Percent remaining may be secondary, clearly labeled.
 
@@ -22,7 +22,7 @@
 
 ## Acceptance examples
 - 19% consumed, 71% elapsed: fill ends before marker; 80% consumed, 30% elapsed: fill exceeds marker.
-- Hover icon, move into popup, move away: popup stays open during transition then dismisses. Drag and restart: proposed position persistence works. Near edges popup remains visible.
+- Click icon, move into popup, move away: popup stays open during transition then dismisses. Drag and restart: proposed position persistence works. Near edges popup remains visible.
 - Different plan with additional model-specific limit renders additional row without UI changes. Unknown plan or cycle start remains honestly labeled; no fabricated marker.
 
 ## Phased interface
@@ -31,7 +31,7 @@
 - Proposed V1.0 system tray: settings, show/hide, refresh, quit; later dashboard entry.
 
 ## Round 2 interaction requirements
-- Only connected providers appear. Adding/removing a provider adds/removes its own ring group; stack vertically. Hover opens that provider’s details, not a combined dashboard.
+- Only connected providers appear. Adding/removing a provider adds/removes its own ring group; stack vertically. Left-click opens the selected provider’s details with a Pin/Unpin button.
 - Three selectable themes: Light, Dark, Transparent/Frosted Glass. Avoid continuous screen capture/blur; gracefully fall back to inexpensive composition if needed.
 - Configurable icon appearance; alternative layouts are optional and should not delay the primary dual-ring design. Size and spacing are adjustable; drag the whole stack. Dimensions and opacity defaults remain proposals.
 - Render consumed quota clockwise from top as proposed default; clearly label consumed vs remaining in popup.

@@ -17,7 +17,7 @@ Status is tracked here. See [scope by task](../IMPLEMENTATION_PLAN.md) and [acce
 | I-001 | Qualification setup from observed shapes | Claude | P-005, I-000, reviewed dev | REVIEW | 7e51bc1 on feat/I-001-qualification; 41 tests, clippy clean; [results](reviews/2026-12-12-I-001-results.md) |
 | I-002 | Codex qualification | Claude | I-001 | BLOCKED | F1–F4 Codex |
 | I-003 | Claude qualification | Claude | I-001 | BLOCKED | F1–F4 Claude |
-| I-004 | Native UI spike and viability review | Claude/Astra | P-005, I-000; parallel with I-001–I-003 | IN_PROGRESS | Owner started it 2026-12-12 on feat/I-004-ui-spike. Rings, popup, motion, pin/drag, themes done; WARP idle 18.9 MB WS / 7.8 MB private / 0% CPU. AccessKit, keyboard, DPI, glass verdict pending. [Interim](reviews/2026-12-12-I-004-spike-interim.md) |
+| I-004 | Native UI spike and viability review | Claude/Astra | P-005, I-000; parallel with I-001–I-003 | IN_PROGRESS | Owner started it 2026-12-12 on feat/I-004-ui-spike. aa292fe adds hover sweep only, click-open details, in-panel pin and five sizes. Prior measurements only, WARP idle 18.9 MB WS / 7.8 MB private / 0% CPU. AccessKit, keyboard, DPI, glass verdict pending. [Interim](reviews/2026-12-12-I-004-spike-interim.md) |
 | I-005 | Domain | Claude | I-004 passed | BLOCKED | A02–A06 |
 | I-005a | Reusable resilience components | Claude | I-005 | BLOCKED | A18–A19 |
 | I-006 | Coordinator | Claude | I-005, I-005a | BLOCKED | A06–A07 |

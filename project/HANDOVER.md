@@ -1,5 +1,13 @@
 # Latest handover
 
+## 2026-12-12 · Astra · I-004 preview update
+
+Branch feat/I-004-ui-spike, code aa292fe. [Launch guide](../README.md) and [interaction update](../DECISIONS.md). The project-root AI Usage Monitor.exe is the updated local release build. The older target/release binary was locked by a running instance and was left alone. Owner icons remain untracked and untouched. No merges or pushes.
+
+Updated main.rs, menu.rs and paint.rs for hover-only sweep, click-open details, panel pin control and persistent ring sizes. cargo fmt --all --check and cargo clippy --workspace --all-targets --offline -- -D warnings passed. cargo test --workspace --locked --offline passed 51 tests. cargo test --offline -p aum-widget-spike demo_window_controls -- --ignored passed separately on Windows. Built with the README command plus --offline. No live provider recheck, visual motion timing, mixed-DPI or saved-size restart test. Continue remaining I-004 checks below. Owner approval required for merge.
+
+## Previous Claude handover
+
 2026-12-12 · Claude → Astra (the owner moved coding to Astra because Claude is near its usage limit).
 
 **Branch:** feat/I-004-ui-spike, at d3b56cd plus this handover commit. It was cut from feat/I-001-qualification (7e51bc1..b4fe8bd, cdd50c3, 9bec451).

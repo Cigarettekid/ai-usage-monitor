@@ -18,10 +18,10 @@ P-004 · 2026-12-12 · The [owner decisions](DECISIONS.md) govern scope and inpu
 
 | Action | Proposed response |
 |---|---|
-| Reveal details after hover dwell | Lay out at final size and position before the first frame. Fade in while moving 6 DIP away from the icon toward the final anchor over 160 ms. Ease out with a quick start and gentle stop. Mirror direction when placement flips. Keep text at its final scale. |
+| Reveal details on click | Lay out at final size and position before the first frame. Fade in while moving 6 DIP away from the icon toward the final anchor over 160 ms. Ease out with a quick start and gentle stop. Mirror direction when placement flips. Keep text at its final scale. |
 | Leave or dismiss | After the normal hover grace period, fade out toward the icon over 110 ms. Escape bypasses the grace period. Re-entry reverses smoothly from the current position and opacity. |
 | Switch provider or pin | Keep the shell stable when space permits. Replace the provider and its values together. Use a 100 ms reveal for incoming content and a subtle pin-state fade. Never blend two providers' numbers or reopen the entire popup to pin it. |
-| Refresh a ring or bar | Ease the arc or fill to the new value over 180 ms only for comparable fresh readings within the same cycle. Update numeric text and accessibility values immediately. Snap on reset, stale data, uncertainty, identity change or correction. Never animate through invented values on startup. |
+| Ring sweep | On hover entry or refresh, sweep both arcs to the current remaining values over 750 ms. Honor reduced motion. |
 | Drag and release | Cancel transitions on capture for a drag. Follow the pointer directly. No trailing movement, inertia or spring overshoot. Clamp the group once at release. |
 | Settings, menus and notices | Respect native window and menu transitions. Use one 140–180 ms entrance for custom panels and short fades for state feedback. Avoid double-animation, bouncing, pulsing and repeated attention effects. |
 
@@ -31,13 +31,13 @@ Honor the Windows animation preference. When animations are disabled or Low Reso
 
 ## What appears
 
-Start at the top right of the primary monitor's work area with a 16 DIP inset. Each connected provider has one 44 DIP square hit target. Stack them vertically with 8 DIP gaps. A connection is an enabled, enrolled source, including a temporarily offline source. Never show disconnected placeholders. A proposed tray menu provides Show/Hide, Connect, Settings, Refresh eligible sources and Quit. With no connections, explain setup through settings. Closing details or hiding the widget leaves collection running.
+Start at the top right of the primary monitor's work area with a 16 DIP inset. Each connected provider defaults to one 44 DIP square hit target. Stack them vertically with 8 DIP gaps. A connection is an enabled, enrolled source, including a temporarily offline source. Never show disconnected placeholders. A proposed tray menu provides Show/Hide, Connect, Settings, Refresh eligible sources and Quit. With no connections, explain setup through settings. Closing details or hiding the widget leaves collection running.
 
-- Center a licensed provider mark or an accessible identifying monogram pending rights clearance. Draw two 3 DIP strokes separated by 2 DIP. Outer = five-hour consumption. Inner = general weekly consumption. Fill clockwise from 12 o'clock. Scale geometry with size. Allow 36–72 DIP and 4–24 DIP spacing. Reflow as one unit.
+- Center a licensed provider mark or an accessible identifying monogram pending rights clearance. Draw two 3 DIP strokes separated by 2 DIP. Outer = five-hour remaining. Inner = general weekly remaining. Fill clockwise from 12 o'clock. Scale geometry with size. Allow 36–72 DIP and 4–24 DIP spacing. Reflow as one unit.
 - Preserve ring positions. For a known inapplicable limit omit its track. For missing data use a broken neutral track and question glyph. For stale data use a muted last-known arc with a clock badge and age. For unverified data use a distinct dotted outline and explicit popup label. True zero gets an intact empty track. No inferred rings for credits, model-specific or ambiguous pools.
 - Use the verified general bucket for each ring. When multiple plausible buckets compete, label the ambiguity in details and leave that ring unknown. Show every supplied limit as a separate row with its scope and age. Use a bounded scroll region for extra rows.
 
-### Hover detail sketch
+### Detail sketch
 
 Synthetic fixed-cycle example based on the [owner reference](assets/claude_usage_reference.png). The vertical tick is elapsed time, independent of the filled segment. The top-right mark below represents the selected icon. Labels remain readable without color.
 
@@ -58,19 +58,10 @@ Synthetic fixed-cycle example based on the [owner reference](assets/claude_usage
 
 Target width 320–380 DIP, shortened by available work area. Anchor below and left of the selected icon, clear of other rings. Flip horizontally or vertically, then clamp. Show detected/manual/unknown plan, source and scope, per-row exceptions, exact localized reset and rounded countdown, the last verified success or “Received 8 min ago · age unverified”. For Claude in Trusted mode show “As of last Claude Code activity · 12 min ago” and, once per connection or in details, “Account assumed from your connection. Usage in claude.ai or Desktop appears after your next Claude Code response.” Strict mode adds “Display only”. Plan label shows Detected, Unofficial, Manual or Unknown Plan, in that precedence. Show “Expected reset” until a fresh reading confirms the new cycle. Use “Waiting for Claude Code activity”, “Sign in using the provider”, “Reset pending confirmation” or “Limit unavailable” as applicable. Do not show a marker or implied elapsed duration without a trustworthy cycle. An empty provider state is never 0%.
 
-### Q15 · owner resolved on 2026-12-12
+### Updated Q15 · I-004 preview
 
-| Left-click option discussed | Benefit | Tradeoff |
-|---|---|---|
-| **Pin/unpin, selected** | Hold details while moving away to compare work. No network request. | Needs visible pinned state and an obvious dismissal path. |
-| Settings | Fast setup access | Frequent inspection opens a focus-taking window. |
-| Refresh | Direct action for pull sources | Accidental requests, rate limits and no independent Claude read. |
-| Hover only | Least accidental activation | No persistent view and weaker discoverability. |
-
-The owner also selected a secondary menu. Expose a short “Click to pin · Right-click for options” hint on initial hover and accessible descriptions. Avoid double-click variants.
-
-1. **Inspect** — hover for 200 ms to show details without activation. Keep open across the pointer corridor into the popup and while over either surface. Dismiss 300 ms after leaving both if unpinned. Update visible minute labels on minute boundaries, with a single wake at expiry.
-2. **Pin** — left button release on the same icon without drag pins the popup, showing a pin glyph. Repeat to unpin and return to hover behavior. Propose one pin at a time. Hover another provider for temporary inspection and restore the pin on exit. Explicitly pinning another replaces it. Escape dismisses and clears the pin, with hover rearmed after pointer exit. Outside clicks leave a pin in place.
+1. **Inspect** — entering a provider grows that ring group and sweeps both remaining arcs once. Left-click opens details. After the pointer leaves both surfaces for 300 ms, dismiss unpinned details.
+2. **Pin** — Pin/Unpin in the footer controls persistence. Clicking another provider temporarily shows its details. Leaving restores the original pin unless the new panel was pinned. Right-click → Widget size selects 36, 44 (default), 52, 60 or 72 DIP for both providers. Save the live choice locally.
 3. **Move** — capture pointer on press. Crossing the Windows drag rectangle cancels clicks and hides details. Drag the entire stack, preserving order and gaps. Capture loss cancels activation. On completion clamp to the monitor work area, persist monitor-relative logical coordinates and restore an eligible pin. On monitor removal choose the nearest visible area. Recompute on DPI changes.
 4. **Options** — right-click or Shift+F10 opens a native menu for that provider. Offer Refresh and Settings. Show the next eligible time if throttled. For passive mode label the action “Check connection” and explain the provider’s /usage view. No automatic retry from opening a menu.
 5. **Keyboard** — tray “Focus providers” explicitly activates navigation. Arrows select, Enter mirrors left-click, Shift+F10 opens options, Escape closes the active menu first then details. Handle keys only within owned focus, never a system-wide hook. Expose name, status, percentages, scope, reset, age, pinned state and invoke actions via UI Automation. Settings support Tab, screen readers, size/spacing controls and reset position.
