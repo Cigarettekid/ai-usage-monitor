@@ -1,17 +1,20 @@
 //! I-004 disposable native widget spike (not production code).
 //!
-//! Win32 + DirectComposition + Direct2D/DirectWrite. Two top-level, never-activating
-//! windows: the ring stack and the detail popup. Event-driven: the message loop
-//! blocks in `GetMessageW`; timers exist only while something is pending.
+//! Win32 + DirectComposition + Direct2D/DirectWrite. Three top-level windows: the
+//! ring stack and the detail popup never activate; the context menu activates only
+//! while open (so an outside click or Escape closes it). Event-driven: the message
+//! loop blocks in `GetMessageW`; a frame pump runs only while a ring animates.
 //!
-//! Usage: aum-widget-spike [--demo] [--theme light|dark|glass] [--open N [--pin]] [--gpu] [--bench FILE]
-//!   default renders with WARP (software): same speed here, ~50 MB less memory (I-004)
-//!   default: live data via the read-only I-001 readers (Claude cache, Codex app server)
+//! Usage: aum-widget-spike [--demo] [--theme light|dark|glass] [--open N [--pin]]
+//!                         [--menu] [--gpu] [--bench FILE]
+//!   default: live data via the read-only I-001 readers, WARP (software) renderer
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod gfx;
 mod localtime;
+mod logo;
+mod menu;
 mod model;
 mod motion;
 mod paint;
@@ -25,12 +28,13 @@ use aum_domain::{Clock, SystemClock, UtcMillis, WindowKind};
 use aum_providers::watch;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::DirectComposition::{
-    IDCompositionEffectGroup, IDCompositionSurface, IDCompositionTarget, IDCompositionVisual,
+    IDCompositionEffectGroup, IDCompositionScaleTransform, IDCompositionSurface,
+    IDCompositionTarget, IDCompositionVisual,
 };
 use windows::Win32::Graphics::Dwm::{
     DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
     DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DwmExtendFrameIntoClientArea,
-    DwmSetWindowAttribute,
+    DwmFlush, DwmSetWindowAttribute,
 };
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY, MONITORINFO,
@@ -46,31 +50,44 @@ use windows::Win32::UI::HiDpi::{
     MDT_EFFECTIVE_DPI, SetProcessDpiAwarenessContext,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
+    ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_DOWN, VK_ESCAPE,
+    VK_RETURN, VK_SPACE, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, PCWSTR, w};
 
 use crate::gfx::Gfx;
+use crate::logo::Logos;
+use crate::menu::{Action, Row, Target};
 use crate::model::{Feed, ProviderView};
-use crate::motion::Tween;
+use crate::motion::{SMOOTH_IN, SMOOTH_OUT, SOFT, Tween};
 use crate::paint::{Painter, PopupSpec, RING_GAP, RING_SIZE, RingSpec, Theme, ThemeKind};
 
 const WM_APP_DATA: u32 = WM_APP + 1;
+const WM_APP_FRAME: u32 = WM_APP + 2;
 const T_DWELL: usize = 1;
 const T_DISMISS: usize = 2;
 const T_HIDE_DONE: usize = 3;
-const T_RING_ANIM: usize = 4;
 const T_MINUTE: usize = 5;
 const T_EXPIRY: usize = 6;
 
-const REVEAL: Duration = Duration::from_millis(160);
-const DISMISS: Duration = Duration::from_millis(110);
-const SWITCH: Duration = Duration::from_millis(100);
-const RING_EASE: Duration = Duration::from_millis(180);
+// Motion (owner direction: smooth, Apple-like; fast start, gentle settle).
+const OPEN_ZOOM: Duration = Duration::from_millis(380);
+const OPEN_FADE: Duration = Duration::from_millis(220);
+const CLOSE: Duration = Duration::from_millis(170);
+const SWITCH: Duration = Duration::from_millis(180);
+const MENU_OPEN: Duration = Duration::from_millis(160);
+const HOVER_GROW: Duration = Duration::from_millis(220);
+const SWEEP: Duration = Duration::from_millis(750);
+const OPEN_SCALE_FROM: f32 = 0.90;
+const CLOSE_SCALE_TO: f32 = 0.96;
+const HOVER_SCALE: f32 = 1.10;
+
 const HOVER_DWELL_MS: u32 = 200;
 const GRACE_MS: u32 = 300;
 const INSET: f32 = 16.0;
+/// Transparent room around the stack so a hovered ring can grow without clipping.
+const STACK_PAD: f32 = 4.0;
 
 type Mailbox = Arc<Mutex<Vec<(usize, Feed)>>>;
 
@@ -90,10 +107,20 @@ struct Comp {
     root: IDCompositionVisual,
 }
 
+struct RingVis {
+    visual: IDCompositionVisual,
+    scale: IDCompositionScaleTransform,
+    surface: Option<IDCompositionSurface>,
+    grow: Tween,
+    /// Displayed remaining fractions (outer = five hours, inner = weekly).
+    arcs: [Tween; 2],
+}
+
 struct Popup {
     hwnd: HWND,
-    comp: Comp,
+    _comp: Comp,
     effect: IDCompositionEffectGroup,
+    scale: IDCompositionScaleTransform,
     shell: IDCompositionVisual,
     content: IDCompositionVisual,
     content_effect: IDCompositionEffectGroup,
@@ -102,9 +129,19 @@ struct Popup {
     provider: Option<usize>,
     state: PopState,
     opacity: Tween,
-    offset: Tween,
-    dir: f32,
+    zoom: Tween,
     glass_ok: bool,
+}
+
+struct MenuWin {
+    hwnd: HWND,
+    comp: Comp,
+    effect: IDCompositionEffectGroup,
+    scale: IDCompositionScaleTransform,
+    rows: Vec<Row>,
+    hover: Option<Target>,
+    visible: bool,
+    size_px: (i32, i32),
 }
 
 struct Drag {
@@ -116,15 +153,16 @@ struct Drag {
 
 struct App {
     gfx: Gfx,
+    logos: Logos,
     clock: SystemClock,
     theme: Theme,
     reduce_motion_user: bool,
     providers: Vec<ProviderView>,
-    displayed: Vec<[Tween; 2]>,
+    rings: Vec<RingVis>,
     ring_hwnd: HWND,
-    ring_comp: Comp,
-    ring_surface: Option<IDCompositionSurface>,
+    _ring_comp: Comp,
     popup: Popup,
+    menu: MenuWin,
     hover: Option<usize>,
     over_popup: bool,
     pending_show: Option<usize>,
@@ -133,16 +171,15 @@ struct App {
     live: bool,
     mailbox: Mailbox,
     codex_busy: Arc<AtomicBool>,
+    pump_running: Arc<AtomicBool>,
+    frame_pending: Arc<AtomicBool>,
     started: Instant,
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let demo = args.iter().any(|a| a == "--demo");
-    let theme_arg = args
-        .windows(2)
-        .find(|w| w[0] == "--theme")
-        .map(|w| w[1].clone());
+    let arg = |name: &str| args.windows(2).find(|w| w[0] == name).map(|w| w[1].clone());
     // SAFETY: process-wide setting before any window exists.
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -155,20 +192,14 @@ fn main() {
         }
     };
     let system_dark = system_dark();
-    let kind = match theme_arg.as_deref() {
+    let kind = match arg("--theme").as_deref() {
         Some("light") => ThemeKind::Light,
         Some("dark") => ThemeKind::Dark,
         Some("glass") => ThemeKind::Glass,
-        _ => {
-            if system_dark {
-                ThemeKind::Dark
-            } else {
-                ThemeKind::Light
-            }
-        }
+        _ if system_dark => ThemeKind::Dark,
+        _ => ThemeKind::Light,
     };
-    let clock = SystemClock::new();
-    let now = clock.now_utc();
+    let now = SystemClock::new().now_utc();
     let providers = if demo {
         model::demo(now)
     } else {
@@ -190,45 +221,17 @@ fn main() {
     if !demo {
         start_live_feeds();
     }
-    // Measurement aid: time popup layout + draw + commit, write results, quit.
-    if let Some(path) = args
-        .windows(2)
-        .find(|w| w[0] == "--bench")
-        .map(|w| w[1].clone())
-    {
-        let report = with_app(|a| {
-            let mut out = String::new();
-            for i in 0..a.providers.len() {
-                let mut samples = Vec::new();
-                for _ in 0..40 {
-                    a.finish_hide();
-                    let t0 = Instant::now();
-                    a.show_popup(i);
-                    // SAFETY: wait so the measurement includes compositor acceptance.
-                    unsafe {
-                        let _ = a.gfx.dcomp.WaitForCommitCompletion();
-                    }
-                    samples.push(t0.elapsed().as_secs_f64() * 1000.0);
-                }
-                samples.sort_by(|x, y| x.partial_cmp(y).unwrap());
-                out += &format!(
-                    "provider {i}: popup show median {:.2} ms, p95 {:.2} ms, max {:.2} ms (40 runs)\n",
-                    samples[20], samples[37], samples[39]
-                );
-            }
-            out += &a.memory_line();
-            out
-        })
-        .unwrap_or_default();
-        let _ = std::fs::write(&path, report);
+    if let Some(path) = arg("--bench") {
+        let report = with_app(bench).unwrap_or_default();
+        let _ = std::fs::write(path, report);
         return;
     }
+    // Review aid: show the context menu at the cursor without pointer input.
+    if args.iter().any(|a| a == "--menu") {
+        with_app(|a| a.open_menu());
+    }
     // Review aid: open (and optionally pin) details at startup without pointer input.
-    if let Some(i) = args
-        .windows(2)
-        .find(|w| w[0] == "--open")
-        .and_then(|w| w[1].parse::<usize>().ok())
-    {
+    if let Some(i) = arg("--open").and_then(|v| v.parse::<usize>().ok()) {
         let pin = args.iter().any(|a| a == "--pin");
         with_app(|a| {
             if i < a.providers.len() {
@@ -247,6 +250,44 @@ fn main() {
             DispatchMessageW(&msg);
         }
     }
+}
+
+/// Measurement aid: time popup layout + draw + commit (40 runs per provider).
+fn bench(a: &mut App) -> String {
+    let mut out = String::new();
+    for i in 0..a.providers.len() {
+        let mut samples = Vec::new();
+        for _ in 0..40 {
+            a.finish_hide();
+            let t0 = Instant::now();
+            a.show_popup(i);
+            // SAFETY: include compositor acceptance in the measurement.
+            unsafe {
+                let _ = a.gfx.dcomp.WaitForCommitCompletion();
+            }
+            samples.push(t0.elapsed().as_secs_f64() * 1000.0);
+        }
+        samples.sort_by(|x, y| x.partial_cmp(y).unwrap());
+        out += &format!(
+            "provider {i}: popup show median {:.2} ms, p95 {:.2} ms, max {:.2} ms (40 runs)\n",
+            samples[20], samples[37], samples[39]
+        );
+    }
+    let mut ring = Vec::new();
+    for _ in 0..40 {
+        let t0 = Instant::now();
+        for i in 0..a.rings.len() {
+            a.render_ring(i);
+        }
+        ring.push(t0.elapsed().as_secs_f64() * 1000.0);
+    }
+    ring.sort_by(|x, y| x.partial_cmp(y).unwrap());
+    out += &format!(
+        "ring frame (all rings) median {:.2} ms, p95 {:.2} ms\n",
+        ring[20], ring[37]
+    );
+    out += &a.memory_line();
+    out
 }
 
 fn fatal(msg: &str) {
@@ -317,22 +358,24 @@ fn register(class: PCWSTR, proc_: WNDPROC) -> windows::core::Result<()> {
 fn create_window(
     class: PCWSTR,
     title: PCWSTR,
-    x: i32,
-    y: i32,
-    w: i32,
-    h: i32,
+    activates: bool,
+    r: RECT,
 ) -> windows::core::Result<HWND> {
-    // SAFETY: window creation with registered class.
+    let mut ex = WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP;
+    if !activates {
+        ex |= WS_EX_NOACTIVATE;
+    }
+    // SAFETY: window creation with a registered class.
     unsafe {
         CreateWindowExW(
-            WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP,
+            ex,
             class,
             title,
             WS_POPUP,
-            x,
-            y,
-            w,
-            h,
+            r.left,
+            r.top,
+            r.right - r.left,
+            r.bottom - r.top,
             None,
             None,
             Some(GetModuleHandleW(None)?.into()),
@@ -358,6 +401,11 @@ fn stack_height(n: usize) -> f32 {
     n as f32 * RING_SIZE + (n.saturating_sub(1)) as f32 * RING_GAP
 }
 
+/// Ring origin inside the stack window, in DIPs.
+fn ring_origin(i: usize) -> (f32, f32) {
+    (STACK_PAD, STACK_PAD + i as f32 * (RING_SIZE + RING_GAP))
+}
+
 fn create_app(
     gfx: Gfx,
     theme: Theme,
@@ -366,9 +414,10 @@ fn create_app(
 ) -> windows::core::Result<()> {
     register(w!("AumSpikeRings"), Some(ring_proc))?;
     register(w!("AumSpikePopup"), Some(popup_proc))?;
+    register(w!("AumSpikeMenu"), Some(menu_proc))?;
     // Top right of the primary work area with a 16 DIP inset.
     // SAFETY: monitor queries.
-    let (x, y, w, h) = unsafe {
+    let stack = unsafe {
         let mon = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
         let mut mi = MONITORINFO {
             cbSize: size_of::<MONITORINFO>() as u32,
@@ -378,30 +427,60 @@ fn create_app(
         let (mut dx, mut dy) = (96u32, 96u32);
         let _ = GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
         let s = dx as f32 / 96.0;
-        let w = (RING_SIZE * s).round() as i32;
-        let h = (stack_height(providers.len()) * s).round() as i32;
-        let x = mi.rcWork.right - (INSET * s).round() as i32 - w;
-        let y = mi.rcWork.top + (INSET * s).round() as i32;
-        (x, y, w, h)
+        let w = ((RING_SIZE + 2.0 * STACK_PAD) * s).round() as i32;
+        let h = ((stack_height(providers.len()) + 2.0 * STACK_PAD) * s).round() as i32;
+        let x = mi.rcWork.right - ((INSET - STACK_PAD) * s).round() as i32 - w;
+        let y = mi.rcWork.top + ((INSET - STACK_PAD) * s).round() as i32;
+        RECT {
+            left: x,
+            top: y,
+            right: x + w,
+            bottom: y + h,
+        }
     };
-    let ring_hwnd = create_window(w!("AumSpikeRings"), w!("AI Usage Monitor"), x, y, w, h)?;
-    let popup_hwnd = create_window(w!("AumSpikePopup"), w!("AI Usage details"), x, y, 10, 10)?;
+    let tiny = RECT {
+        left: stack.left,
+        top: stack.top,
+        right: stack.left + 10,
+        bottom: stack.top + 10,
+    };
+    let ring_hwnd = create_window(w!("AumSpikeRings"), w!("AI Usage Monitor"), false, stack)?;
+    let popup_hwnd = create_window(w!("AumSpikePopup"), w!("AI Usage details"), false, tiny)?;
+    let menu_hwnd = create_window(w!("AumSpikeMenu"), w!("AI Usage options"), true, tiny)?;
     let ring_comp = comp_for(&gfx, ring_hwnd)?;
-    let pc = comp_for(&gfx, popup_hwnd)?;
+    let dev = gfx.dcomp.clone();
     // SAFETY: visual tree construction.
-    let popup = unsafe {
-        let effect = gfx.dcomp.CreateEffectGroup()?;
+    let (rings, popup, menu) = unsafe {
+        let mut rings = Vec::new();
+        for _ in 0..providers.len() {
+            let visual = dev.CreateVisual()?;
+            let scale = dev.CreateScaleTransform()?;
+            visual.SetTransform(&scale)?;
+            ring_comp.root.AddVisual(&visual, true, None)?;
+            rings.push(RingVis {
+                visual,
+                scale,
+                surface: None,
+                grow: Tween::settled(1.0),
+                arcs: [Tween::settled(0.0), Tween::settled(0.0)],
+            });
+        }
+        let pc = comp_for(&gfx, popup_hwnd)?;
+        let effect = dev.CreateEffectGroup()?;
         pc.root.SetEffect(&effect)?;
-        let shell = gfx.dcomp.CreateVisual()?;
-        let content = gfx.dcomp.CreateVisual()?;
-        let content_effect = gfx.dcomp.CreateEffectGroup()?;
+        let scale = dev.CreateScaleTransform()?;
+        pc.root.SetTransform(&scale)?;
+        let shell = dev.CreateVisual()?;
+        let content = dev.CreateVisual()?;
+        let content_effect = dev.CreateEffectGroup()?;
         content.SetEffect(&content_effect)?;
         pc.root.AddVisual(&shell, false, None)?;
         pc.root.AddVisual(&content, true, &shell)?;
-        Popup {
+        let popup = Popup {
             hwnd: popup_hwnd,
-            comp: pc,
+            _comp: pc,
             effect,
+            scale,
             shell,
             content,
             content_effect,
@@ -410,23 +489,39 @@ fn create_app(
             provider: None,
             state: PopState::Hidden,
             opacity: Tween::settled(0.0),
-            offset: Tween::settled(0.0),
-            dir: 1.0,
+            zoom: Tween::settled(1.0),
             glass_ok: false,
-        }
+        };
+        let mc = comp_for(&gfx, menu_hwnd)?;
+        let meffect = dev.CreateEffectGroup()?;
+        mc.root.SetEffect(&meffect)?;
+        let mscale = dev.CreateScaleTransform()?;
+        mc.root.SetTransform(&mscale)?;
+        let menu = MenuWin {
+            hwnd: menu_hwnd,
+            comp: mc,
+            effect: meffect,
+            scale: mscale,
+            rows: Vec::new(),
+            hover: None,
+            visible: false,
+            size_px: (0, 0),
+        };
+        (rings, popup, menu)
     };
-    let n = providers.len();
+    let logos = logo::load(&gfx.dc);
     let app = App {
         gfx,
+        logos,
         clock: SystemClock::new(),
         theme,
         reduce_motion_user: false,
         providers,
-        displayed: vec![[Tween::settled(0.0), Tween::settled(0.0)]; n],
+        rings,
         ring_hwnd,
-        ring_comp,
-        ring_surface: None,
+        _ring_comp: ring_comp,
         popup,
+        menu,
         hover: None,
         over_popup: false,
         pending_show: None,
@@ -435,12 +530,15 @@ fn create_app(
         live,
         mailbox: Arc::new(Mutex::new(Vec::new())),
         codex_busy: Arc::new(AtomicBool::new(false)),
+        pump_running: Arc::new(AtomicBool::new(false)),
+        frame_pending: Arc::new(AtomicBool::new(false)),
         started: Instant::now(),
     };
     APP.with(|a| *a.borrow_mut() = Some(app));
     with_app(|app| {
+        app.layout_rings();
         for i in 0..app.providers.len() {
-            app.snap_ring(i);
+            app.sweep_in(i);
         }
         app.apply_glass();
         app.render_rings();
@@ -464,15 +562,10 @@ fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
 
 // ---------------- live feeds ----------------
 
-fn post_data(hwnd: isize) {
+fn post(hwnd: isize, msg: u32) {
     // SAFETY: posting to our own window; the handle is only used as a message target.
     unsafe {
-        let _ = PostMessageW(
-            Some(HWND(hwnd as *mut _)),
-            WM_APP_DATA,
-            WPARAM(0),
-            LPARAM(0),
-        );
+        let _ = PostMessageW(Some(HWND(hwnd as *mut _)), msg, WPARAM(0), LPARAM(0));
     }
 }
 
@@ -493,7 +586,7 @@ fn start_live_feeds() {
         mb.lock()
             .unwrap()
             .push((0, model::read_claude(clock.now_utc())));
-        post_data(hwnd);
+        post(hwnd, WM_APP_DATA);
         let Some(dir) = model::claude_cache_dir() else {
             return;
         };
@@ -510,7 +603,7 @@ fn start_live_feeds() {
                     mb.lock()
                         .unwrap()
                         .push((0, model::read_claude(clock.now_utc())));
-                    post_data(hwnd);
+                    post(hwnd, WM_APP_DATA);
                 }
                 Err(_) => return,
             }
@@ -528,7 +621,7 @@ fn refresh_codex(hwnd: isize, mailbox: Mailbox, busy: Arc<AtomicBool>) {
         let feed = model::read_codex(|| clock.now_utc());
         mailbox.lock().unwrap().push((1, feed));
         busy.store(false, Ordering::SeqCst);
-        post_data(hwnd);
+        post(hwnd, WM_APP_DATA);
     });
 }
 
@@ -548,56 +641,91 @@ impl App {
         !self.reduce_motion_user && system_animations_enabled()
     }
 
+    /// Remaining fractions (outer = five hours, inner = weekly).
     fn targets(&self, i: usize) -> [Option<f32>; 2] {
-        let now = self.now();
         let Some(o) = self.providers[i].observation() else {
             return [None, None];
         };
-        let f = |k: &WindowKind| {
-            o.window(k).map(|w| {
-                let _ = now;
-                (w.used_percent / 100.0) as f32
-            })
-        };
+        let f = |k: &WindowKind| o.window(k).map(|w| (1.0 - w.used_percent / 100.0) as f32);
         [f(&WindowKind::FiveHour), f(&WindowKind::Weekly)]
     }
 
-    fn snap_ring(&mut self, i: usize) {
-        let t = self.targets(i);
-        self.displayed[i] = [
-            Tween::settled(t[0].unwrap_or(0.0)),
-            Tween::settled(t[1].unwrap_or(0.0)),
-        ];
+    // ---------- rings ----------
+
+    fn layout_rings(&mut self) {
+        let s = self.dpi() / 96.0;
+        for (i, r) in self.rings.iter().enumerate() {
+            let (x, y) = ring_origin(i);
+            // SAFETY: visual properties.
+            unsafe {
+                let _ = r.visual.SetOffsetX2((x * s).round());
+                let _ = r.visual.SetOffsetY2((y * s).round());
+                let _ = r.scale.SetCenterX2(RING_SIZE * s / 2.0);
+                let _ = r.scale.SetCenterY2(RING_SIZE * s / 2.0);
+            }
+        }
     }
 
-    /// New data: ease only for a fresh, comparable reading in the same cycle;
-    /// snap on first reading, reset, identity change or unavailability.
-    fn accept(&mut self, i: usize, feed: Feed) {
-        let old = self.providers[i].observation().cloned();
-        self.providers[i].feed = feed;
-        let new = self.providers[i].observation().cloned();
-        let comparable = match (&old, &new) {
-            (Some(a), Some(b)) => {
-                a.account_ref == b.account_ref
-                    && [WindowKind::FiveHour, WindowKind::Weekly].iter().all(|k| {
-                        a.window(k).map(|w| w.resets_at) == b.window(k).map(|w| w.resets_at)
-                    })
-            }
-            _ => false,
-        };
-        if comparable && self.motion_enabled() {
-            let t = self.targets(i);
-            for (k, slot) in self.displayed[i].iter_mut().enumerate() {
-                let cur = slot.value();
-                *slot = Tween::new(cur, t[k].unwrap_or(0.0), RING_EASE);
-            }
-            // SAFETY: timer on our window, killed when the ease completes.
-            unsafe {
-                SetTimer(Some(self.ring_hwnd), T_RING_ANIM, 15, None);
-            }
-        } else {
-            self.snap_ring(i);
+    /// Arcs sweep from empty to the current values (owner: animate on hover/refresh).
+    fn sweep_in(&mut self, i: usize) {
+        let t = self.targets(i);
+        let motion = self.motion_enabled();
+        for (k, slot) in self.rings[i].arcs.iter_mut().enumerate() {
+            let to = t[k].unwrap_or(0.0);
+            *slot = if motion {
+                Tween::with(0.0, to, SWEEP, SMOOTH_OUT)
+            } else {
+                Tween::settled(to)
+            };
         }
+        if motion {
+            self.ensure_pump();
+        }
+    }
+
+    fn set_grow(&mut self, i: usize, to: f32) {
+        let motion = self.motion_enabled();
+        let r = &mut self.rings[i];
+        let cur = r.grow.value();
+        r.grow = if motion {
+            Tween::with(cur, to, HOVER_GROW, SOFT)
+        } else {
+            Tween::settled(to)
+        };
+        let dev = &self.gfx.dcomp;
+        // SAFETY: compositor animations on our visuals.
+        unsafe {
+            if motion {
+                if let (Ok(ax), Ok(ay)) = (r.grow.to_dcomp(dev), r.grow.to_dcomp(dev)) {
+                    let _ = r.scale.SetScaleX(&ax);
+                    let _ = r.scale.SetScaleY(&ay);
+                }
+            } else {
+                let _ = r.scale.SetScaleX2(to);
+                let _ = r.scale.SetScaleY2(to);
+            }
+            let _ = dev.Commit();
+        }
+    }
+
+    fn set_hover(&mut self, idx: Option<usize>) {
+        if idx == self.hover {
+            return;
+        }
+        if let Some(old) = self.hover {
+            self.set_grow(old, 1.0);
+        }
+        self.hover = idx;
+        if let Some(new) = idx {
+            self.set_grow(new, HOVER_SCALE);
+            self.sweep_in(new);
+        }
+    }
+
+    /// New data: arcs sweep in (owner: animate on refresh); snap when motion is off.
+    fn accept(&mut self, i: usize, feed: Feed) {
+        self.providers[i].feed = feed;
+        self.sweep_in(i);
         self.render_rings();
         if self.popup.state == PopState::Shown && self.popup.provider == Some(i) {
             self.show_popup(i);
@@ -609,7 +737,7 @@ impl App {
         let now = self.now();
         let v = &self.providers[i];
         let t = self.targets(i);
-        let shown = &self.displayed[i];
+        let shown = &self.rings[i].arcs;
         let awaiting = |k: &WindowKind| {
             v.observation()
                 .and_then(|o| o.window(k))
@@ -625,6 +753,8 @@ impl App {
             provider: v.provider,
             outer: t[0].map(|_| shown[0].value()),
             inner: t[1].map(|_| shown[1].value()),
+            outer_remaining: t[0].unwrap_or(1.0),
+            inner_remaining: t[1].unwrap_or(1.0),
             freshness: model::freshness(v, now),
             outer_awaiting: awaiting(&WindowKind::FiveHour),
             inner_awaiting: awaiting(&WindowKind::Weekly),
@@ -633,36 +763,70 @@ impl App {
         }
     }
 
-    fn render_rings(&mut self) {
+    fn render_ring(&mut self, i: usize) {
         let dpi = self.dpi();
-        let s = dpi / 96.0;
-        let w = (RING_SIZE * s).round() as u32;
-        let h = (stack_height(self.providers.len()) * s).round() as u32;
-        let specs: Vec<RingSpec> = (0..self.providers.len())
-            .map(|i| self.ring_spec(i))
-            .collect();
+        let px = (RING_SIZE * dpi / 96.0).round() as u32;
+        let spec = self.ring_spec(i);
         let theme = self.theme;
-        let Ok(surface) = self
-            .ring_surface
-            .clone()
-            .map_or_else(|| self.gfx.surface(w, h), Ok)
-        else {
-            return;
+        let surface = match self.rings[i].surface.clone() {
+            Some(s) => s,
+            None => match self.gfx.surface(px, px) {
+                Ok(s) => s,
+                Err(_) => return,
+            },
         };
-        let gfx = &self.gfx;
+        let (gfx, logos) = (&self.gfx, &self.logos);
         let _ = gfx.draw(&surface, dpi, |dc| {
-            let p = Painter { dc, gfx };
-            for (i, spec) in specs.iter().enumerate() {
-                paint::draw_ring(&p, &theme, i as f32 * (RING_SIZE + RING_GAP), spec);
-            }
+            paint::draw_ring(&Painter { dc, gfx }, &theme, logos, &spec)
         });
-        // SAFETY: visual tree update + commit.
+        // SAFETY: visual content update.
         unsafe {
-            let _ = self.ring_comp.root.SetContent(&surface);
+            let _ = self.rings[i].visual.SetContent(&surface);
+        }
+        self.rings[i].surface = Some(surface);
+    }
+
+    fn render_rings(&mut self) {
+        for i in 0..self.rings.len() {
+            self.render_ring(i);
+        }
+        // SAFETY: commit the batch.
+        unsafe {
             let _ = self.gfx.dcomp.Commit();
         }
-        self.ring_surface = Some(surface);
     }
+
+    /// Display-paced frames (DwmFlush) only while an arc animates.
+    fn ensure_pump(&self) {
+        if self.pump_running.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let hwnd = self.ring_hwnd.0 as isize;
+        let running = self.pump_running.clone();
+        let pending = self.frame_pending.clone();
+        std::thread::spawn(move || {
+            while running.load(Ordering::SeqCst) {
+                // SAFETY: blocks until the next composition pass.
+                if unsafe { DwmFlush() }.is_err() {
+                    std::thread::sleep(Duration::from_millis(16));
+                }
+                if !pending.swap(true, Ordering::SeqCst) {
+                    post(hwnd, WM_APP_FRAME);
+                }
+            }
+        });
+    }
+
+    fn on_frame(&mut self) {
+        self.frame_pending.store(false, Ordering::SeqCst);
+        let animating = self.rings.iter().any(|r| r.arcs.iter().any(|t| !t.done()));
+        self.render_rings();
+        if !animating {
+            self.pump_running.store(false, Ordering::SeqCst);
+        }
+    }
+
+    // ---------- geometry ----------
 
     fn ring_rect(&self) -> RECT {
         let mut r = RECT::default();
@@ -686,15 +850,13 @@ impl App {
         }
     }
 
-    fn hit(&self, y_px: i32) -> Option<usize> {
+    fn hit(&self, pt: POINT) -> Option<usize> {
         let s = self.dpi() / 96.0;
-        let y = y_px as f32 / s;
-        let pitch = RING_SIZE + RING_GAP;
-        let i = (y / pitch).floor();
-        if i < 0.0 || (i as usize) >= self.providers.len() || y - i * pitch > RING_SIZE {
-            return None;
-        }
-        Some(i as usize)
+        let (x, y) = (pt.x as f32 / s, pt.y as f32 / s);
+        (0..self.providers.len()).find(|&i| {
+            let (ox, oy) = ring_origin(i);
+            x >= ox && x < ox + RING_SIZE && y >= oy && y < oy + RING_SIZE
+        })
     }
 
     fn apply_glass(&mut self) {
@@ -752,14 +914,11 @@ impl App {
         let m = paint::shadow_margin(&theme);
         let now = self.now();
         let pinned = self.pinned == Some(i);
-        let h_dip = {
-            let spec = PopupSpec {
-                view: &self.providers[i],
-                now,
-                pinned,
-            };
-            paint::popup_height(&spec)
-        };
+        let h_dip = paint::popup_height(&PopupSpec {
+            view: &self.providers[i],
+            now,
+            pinned,
+        });
         let (w_px, h_px) = (
             ((paint::POPUP_W + 2.0 * m) * s).round() as i32,
             ((h_dip + 2.0 * m) * s).round() as i32,
@@ -768,14 +927,17 @@ impl App {
         // Anchor left of the stack at the selected ring; flip right, then clamp.
         let rr = self.ring_rect();
         let work = self.work_area();
-        let ring_top = rr.top + ((i as f32 * (RING_SIZE + RING_GAP)) * s).round() as i32;
-        let gap = (8.0 * s).round() as i32;
+        let (ox, oy) = ring_origin(i);
+        let ring_left = rr.left + (ox * s).round() as i32;
+        let ring_right = ring_left + (RING_SIZE * s).round() as i32;
+        let ring_top = rr.top + (oy * s).round() as i32;
+        let gap = (10.0 * s).round() as i32;
         let mpx = (m * s).round() as i32;
-        let mut dir = 1.0; // content slides from the icon side (right) toward the anchor
-        let mut x = rr.left - gap - (w_px - mpx);
+        let mut x = ring_left - gap - (w_px - mpx);
+        let mut flipped = false;
         if x + mpx < work.left {
-            x = rr.right + gap - mpx;
-            dir = -1.0;
+            x = ring_right + gap - mpx;
+            flipped = true;
         }
         let y = (ring_top - mpx).clamp(
             work.top - mpx,
@@ -783,14 +945,13 @@ impl App {
         );
 
         // Lay out at final size before the first frame.
-        let resized = self.popup.size_px != (w_px, h_px);
         let shell_key = (w_px, h_px, theme.kind, theme.dark);
-        let gfx = &self.gfx;
-        if resized || self.popup.shell_key != Some(shell_key) {
+        let (gfx, logos) = (&self.gfx, &self.logos);
+        if self.popup.shell_key != Some(shell_key) {
             if let Ok(surf) = gfx.surface(w_px as u32, h_px as u32) {
                 let (wd, hd) = (w_px as f32 / s, h_px as f32 / s);
                 let _ = gfx.draw(&surf, dpi, |dc| {
-                    paint::draw_shell(&Painter { dc, gfx }, &theme, wd, hd)
+                    paint::draw_panel(&Painter { dc, gfx }, &theme, wd, hd, 16.0)
                 });
                 // SAFETY: visual update.
                 unsafe {
@@ -806,7 +967,7 @@ impl App {
                 pinned,
             };
             let _ = gfx.draw(&surf, dpi, |dc| {
-                paint::draw_content(&Painter { dc, gfx }, &theme, &spec)
+                paint::draw_content(&Painter { dc, gfx }, &theme, logos, &spec)
             });
             // SAFETY: visual update.
             unsafe {
@@ -817,9 +978,16 @@ impl App {
 
         let motion = self.motion_enabled();
         let switching = self.popup.state == PopState::Shown && self.popup.provider != Some(i);
-        let shift = 6.0 * s * dir;
         // SAFETY: window placement without activation + compositor animations.
         unsafe {
+            // Zoom grows out of the panel corner nearest the ring.
+            let cx = if flipped {
+                (m * s).round()
+            } else {
+                w_px as f32 - (m * s).round()
+            };
+            let _ = self.popup.scale.SetCenterX2(cx);
+            let _ = self.popup.scale.SetCenterY2((m * s).round());
             let _ = SetWindowPos(
                 self.popup.hwnd,
                 Some(HWND_TOPMOST),
@@ -834,46 +1002,55 @@ impl App {
             match (self.popup.state, motion) {
                 (_, false) => {
                     self.popup.opacity = Tween::settled(1.0);
-                    self.popup.offset = Tween::settled(0.0);
+                    self.popup.zoom = Tween::settled(1.0);
                     let _ = self.popup.effect.SetOpacity2(1.0);
-                    let _ = self.popup.comp.root.SetOffsetX2(0.0);
+                    let _ = self.popup.scale.SetScaleX2(1.0);
+                    let _ = self.popup.scale.SetScaleY2(1.0);
                     let _ = self.popup.content_effect.SetOpacity2(1.0);
                 }
                 (PopState::Shown, true) => {
                     if switching {
-                        // Replace provider and values together: 100 ms reveal of new content only.
-                        let t = Tween::new(0.0, 1.0, SWITCH);
-                        if let Ok(a) = t.to_dcomp(dev) {
+                        // Replace provider and values together: content-only reveal.
+                        if let Ok(a) = Tween::with(0.0, 1.0, SWITCH, SMOOTH_OUT).to_dcomp(dev) {
                             let _ = self.popup.content_effect.SetOpacity(&a);
                         }
                     }
                 }
                 (PopState::Hidden | PopState::Hiding, true) => {
-                    // Retarget from the current visual state (reverse mid-fade smoothly).
-                    let (o0, x0) = if self.popup.state == PopState::Hidden {
-                        (0.0, shift)
+                    // Retarget from the current visual state (reverse mid-close smoothly).
+                    let (o0, z0) = if self.popup.state == PopState::Hidden {
+                        (0.0, OPEN_SCALE_FROM)
                     } else {
-                        (self.popup.opacity.value(), self.popup.offset.value())
+                        (self.popup.opacity.value(), self.popup.zoom.value())
                     };
-                    let dur = REVEAL.mul_f32((1.0 - o0).clamp(0.25, 1.0));
-                    self.popup.opacity = Tween::new(o0, 1.0, dur);
-                    self.popup.offset = Tween::new(x0, 0.0, dur);
+                    let left = (1.0 - o0).clamp(0.35, 1.0);
+                    self.popup.opacity = Tween::with(o0, 1.0, OPEN_FADE.mul_f32(left), SMOOTH_OUT);
+                    self.popup.zoom = Tween::with(z0, 1.0, OPEN_ZOOM.mul_f32(left), SMOOTH_OUT);
                     let _ = self.popup.content_effect.SetOpacity2(1.0);
-                    if let Ok(a) = self.popup.opacity.to_dcomp(dev) {
-                        let _ = self.popup.effect.SetOpacity(&a);
-                    }
-                    if let Ok(a) = self.popup.offset.to_dcomp(dev) {
-                        let _ = self.popup.comp.root.SetOffsetX(&a);
-                    }
+                    self.apply_popup_anim();
                 }
             }
             let _ = dev.Commit();
         }
-        self.popup.dir = dir;
         self.popup.provider = Some(i);
         self.popup.state = PopState::Shown;
         self.render_rings();
         self.schedule_minute();
+    }
+
+    fn apply_popup_anim(&self) {
+        let dev = &self.gfx.dcomp;
+        // SAFETY: compositor animations on our visuals.
+        unsafe {
+            if let Ok(a) = self.popup.opacity.to_dcomp(dev) {
+                let _ = self.popup.effect.SetOpacity(&a);
+            }
+            if let (Ok(ax), Ok(ay)) = (self.popup.zoom.to_dcomp(dev), self.popup.zoom.to_dcomp(dev))
+            {
+                let _ = self.popup.scale.SetScaleX(&ax);
+                let _ = self.popup.scale.SetScaleY(&ay);
+            }
+        }
     }
 
     fn hide_popup(&mut self, animate: bool) {
@@ -884,24 +1061,16 @@ impl App {
         unsafe {
             let _ = KillTimer(Some(self.ring_hwnd), T_MINUTE);
             if animate && self.motion_enabled() && self.popup.state == PopState::Shown {
-                let s = self.dpi() / 96.0;
-                let o0 = self.popup.opacity.value();
-                let x0 = self.popup.offset.value();
-                self.popup.opacity = Tween::new(o0, 0.0, DISMISS);
-                self.popup.offset = Tween::new(x0, 6.0 * s * self.popup.dir, DISMISS);
-                let dev = &self.gfx.dcomp;
-                if let Ok(a) = self.popup.opacity.to_dcomp(dev) {
-                    let _ = self.popup.effect.SetOpacity(&a);
-                }
-                if let Ok(a) = self.popup.offset.to_dcomp(dev) {
-                    let _ = self.popup.comp.root.SetOffsetX(&a);
-                }
-                let _ = dev.Commit();
+                let (o0, z0) = (self.popup.opacity.value(), self.popup.zoom.value());
+                self.popup.opacity = Tween::with(o0, 0.0, CLOSE, SMOOTH_IN);
+                self.popup.zoom = Tween::with(z0, CLOSE_SCALE_TO, CLOSE, SMOOTH_IN);
+                self.apply_popup_anim();
+                let _ = self.gfx.dcomp.Commit();
                 self.popup.state = PopState::Hiding;
                 SetTimer(
                     Some(self.ring_hwnd),
                     T_HIDE_DONE,
-                    DISMISS.as_millis() as u32 + 20,
+                    CLOSE.as_millis() as u32 + 20,
                     None,
                 );
             } else {
@@ -921,7 +1090,7 @@ impl App {
             let _ = self.gfx.dcomp.Commit();
         }
         self.popup.opacity = Tween::settled(0.0);
-        self.popup.offset = Tween::settled(0.0);
+        self.popup.zoom = Tween::settled(OPEN_SCALE_FROM);
         self.popup.state = PopState::Hidden;
         self.popup.provider = None;
         self.render_rings();
@@ -929,7 +1098,7 @@ impl App {
 
     /// Pointer left both surfaces long enough: restore the pin or dismiss.
     fn on_grace_expired(&mut self) {
-        if self.hover.is_some() || self.over_popup {
+        if self.hover.is_some() || self.over_popup || self.menu.visible {
             return;
         }
         match self.pinned {
@@ -996,7 +1165,7 @@ impl App {
         }
     }
 
-    fn memory_line(&self) -> String {
+    fn memory(&self) -> (f64, f64) {
         let mut c = PROCESS_MEMORY_COUNTERS_EX {
             cb: size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32,
             ..Default::default()
@@ -1005,137 +1174,219 @@ impl App {
         unsafe {
             let _ = GetProcessMemoryInfo(GetCurrentProcess(), &mut c as *mut _ as *mut _, c.cb);
         }
-        format!(
-            "This process: {:.1} MB working set · {:.1} MB private · up {}",
+        (
             c.WorkingSetSize as f64 / 1_048_576.0,
             c.PrivateUsage as f64 / 1_048_576.0,
+        )
+    }
+
+    fn memory_line(&self) -> String {
+        let (ws, private) = self.memory();
+        format!(
+            "This process: {ws:.1} MB working set · {private:.1} MB private · up {}",
             model::short_span(aum_domain::Millis(self.started.elapsed().as_millis() as i64))
         )
     }
-}
 
-// ---------------- menu ----------------
+    // ---------- menu ----------
 
-const M_REFRESH: usize = 1;
-const M_LIGHT: usize = 10;
-const M_DARK: usize = 11;
-const M_GLASS: usize = 12;
-const M_MOTION: usize = 20;
-const M_SIMULATE: usize = 30;
-const M_QUIT: usize = 99;
-
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(Some(0)).collect()
-}
-
-fn open_menu(owner: HWND) {
-    // Build while borrowed; run the modal loop with no borrow held.
-    let Some((live, busy, kind, reduce, glass_ok, mem)) = with_app(|a| {
-        (
-            a.live,
-            a.codex_busy.load(Ordering::SeqCst),
-            a.theme.kind,
-            a.reduce_motion_user,
-            a.popup.glass_ok,
-            a.memory_line(),
-        )
-    }) else {
-        return;
-    };
-    // SAFETY: menu lifetime is local; destroyed below.
-    let cmd = unsafe {
-        let Ok(menu) = CreatePopupMenu() else { return };
-        let add = |flags: MENU_ITEM_FLAGS, id: usize, text: &str| {
-            let t = wide(text);
-            let _ = AppendMenuW(menu, flags, id, PCWSTR(t.as_ptr()));
-        };
-        if live {
-            add(
-                if busy { MF_GRAYED } else { MF_STRING },
-                M_REFRESH,
-                if busy {
-                    "Refreshing Codex…"
+    fn menu_rows(&self) -> Vec<Row> {
+        let mut rows = Vec::new();
+        if self.live {
+            let busy = self.codex_busy.load(Ordering::SeqCst);
+            rows.push(Row::Item {
+                icon: '\u{E72C}',
+                label: if busy {
+                    "Refreshing Codex…".into()
                 } else {
-                    "Refresh Codex now"
+                    "Refresh Codex".into()
                 },
-            );
-            add(
-                MF_GRAYED,
-                0,
-                "Claude refreshes when Claude Code updates (open /usage)",
-            );
+                action: Action::RefreshCodex,
+                enabled: !busy,
+                toggle: None,
+                danger: false,
+            });
+            rows.push(Row::Note("Claude updates when you open /usage".into()));
         } else {
-            add(MF_STRING, M_SIMULATE, "Simulate a new reading (demo)");
-        }
-        add(MF_SEPARATOR, 0, "");
-        let chk = |on: bool| if on { MF_CHECKED } else { MF_UNCHECKED };
-        add(MF_STRING | chk(kind == ThemeKind::Light), M_LIGHT, "Light");
-        add(MF_STRING | chk(kind == ThemeKind::Dark), M_DARK, "Dark");
-        add(
-            MF_STRING | chk(kind == ThemeKind::Glass),
-            M_GLASS,
-            if kind == ThemeKind::Glass && !glass_ok {
-                "Frosted glass (unavailable: tinted fallback)"
-            } else {
-                "Frosted glass"
-            },
-        );
-        add(MF_SEPARATOR, 0, "");
-        add(MF_STRING | chk(reduce), M_MOTION, "Reduce motion");
-        add(MF_SEPARATOR, 0, "");
-        add(MF_GRAYED, 0, &mem);
-        add(MF_SEPARATOR, 0, "");
-        add(MF_STRING, M_QUIT, "Quit");
-        let mut pt = POINT::default();
-        let _ = GetCursorPos(&mut pt);
-        let _ = SetForegroundWindow(owner);
-        let cmd = TrackPopupMenu(
-            menu,
-            TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
-            pt.x,
-            pt.y,
-            None,
-            owner,
-            None,
-        );
-        let _ = PostMessageW(Some(owner), WM_NULL, WPARAM(0), LPARAM(0));
-        let _ = DestroyMenu(menu);
-        cmd.0 as usize
-    };
-    match cmd {
-        M_QUIT => {
-            // SAFETY: closing our own window ends the loop.
-            with_app(|a| unsafe {
-                let _ = DestroyWindow(a.popup.hwnd);
-                let _ = DestroyWindow(a.ring_hwnd);
+            rows.push(Row::Item {
+                icon: '\u{E72C}',
+                label: "Simulate a new reading".into(),
+                action: Action::Simulate,
+                enabled: true,
+                toggle: None,
+                danger: false,
             });
         }
-        M_REFRESH => {
-            if let Some((h, mb, b)) = with_app(|a| {
+        rows.push(Row::Separator);
+        rows.push(Row::Label("Appearance".into()));
+        let k = self.theme.kind;
+        rows.push(Row::Segmented {
+            options: vec![
                 (
-                    a.ring_hwnd.0 as isize,
-                    a.mailbox.clone(),
-                    a.codex_busy.clone(),
-                )
-            }) {
-                refresh_codex(h, mb, b);
+                    "Light".into(),
+                    Action::Theme(ThemeKind::Light),
+                    k == ThemeKind::Light,
+                ),
+                (
+                    "Dark".into(),
+                    Action::Theme(ThemeKind::Dark),
+                    k == ThemeKind::Dark,
+                ),
+                (
+                    "Glass".into(),
+                    Action::Theme(ThemeKind::Glass),
+                    k == ThemeKind::Glass,
+                ),
+            ],
+        });
+        if k == ThemeKind::Glass && !self.popup.glass_ok {
+            rows.push(Row::Note("Glass unavailable here · tinted fallback".into()));
+        }
+        rows.push(Row::Item {
+            icon: '\u{E916}',
+            label: "Reduce motion".into(),
+            action: Action::ToggleMotion,
+            enabled: true,
+            toggle: Some(self.reduce_motion_user),
+            danger: false,
+        });
+        rows.push(Row::Separator);
+        let (ws, private) = self.memory();
+        rows.push(Row::Note(format!(
+            "Memory {private:.1} MB private · {ws:.1} MB in use"
+        )));
+        rows.push(Row::Separator);
+        rows.push(Row::Item {
+            icon: '\u{E7E8}',
+            label: "Quit AI Usage Monitor".into(),
+            action: Action::Quit,
+            enabled: true,
+            toggle: None,
+            danger: true,
+        });
+        rows
+    }
+
+    fn render_menu(&mut self) {
+        let dpi = self.dpi();
+        let s = dpi / 96.0;
+        let (w_px, h_px) = self.menu.size_px;
+        let theme = self.theme;
+        let Ok(surf) = self.gfx.surface(w_px as u32, h_px as u32) else {
+            return;
+        };
+        let (rows, hover) = (&self.menu.rows, self.menu.hover);
+        let gfx = &self.gfx;
+        let (wd, hd) = (w_px as f32 / s, h_px as f32 / s);
+        let _ = gfx.draw(&surf, dpi, |dc| {
+            menu::draw(&Painter { dc, gfx }, &theme, rows, hover, wd, hd)
+        });
+        // SAFETY: visual update + commit.
+        unsafe {
+            let _ = self.menu.comp.root.SetContent(&surf);
+            let _ = self.gfx.dcomp.Commit();
+        }
+    }
+
+    fn open_menu(&mut self) {
+        let s = self.dpi() / 96.0;
+        let m = paint::shadow_margin(&self.theme);
+        self.menu.rows = self.menu_rows();
+        self.menu.hover = None;
+        let w_px = ((menu::MENU_W + 2.0 * m) * s).round() as i32;
+        let h_px = ((menu::height(&self.menu.rows) + 2.0 * m) * s).round() as i32;
+        self.menu.size_px = (w_px, h_px);
+        let mut pt = POINT::default();
+        // SAFETY: cursor query.
+        unsafe {
+            let _ = GetCursorPos(&mut pt);
+        }
+        // Open toward the screen interior from the cursor.
+        let work = self.work_area();
+        let mpx = (m * s).round() as i32;
+        let mut x = pt.x - mpx;
+        let mut y = pt.y - mpx;
+        let (mut cx, mut cy) = (mpx as f32, mpx as f32);
+        if x + w_px - mpx > work.right {
+            x = pt.x - w_px + mpx;
+            cx = (w_px - mpx) as f32;
+        }
+        if y + h_px - mpx > work.bottom {
+            y = pt.y - h_px + mpx;
+            cy = (h_px - mpx) as f32;
+        }
+        self.render_menu();
+        let motion = self.motion_enabled();
+        // SAFETY: show and activate our own menu window (keyboard + outside-click close).
+        unsafe {
+            let dev = &self.gfx.dcomp;
+            let _ = self.menu.scale.SetCenterX2(cx);
+            let _ = self.menu.scale.SetCenterY2(cy);
+            if motion {
+                let fade = Tween::with(0.0, 1.0, MENU_OPEN, SMOOTH_OUT);
+                let zoom = Tween::with(0.94, 1.0, MENU_OPEN, SMOOTH_OUT);
+                if let (Ok(o), Ok(zx), Ok(zy)) =
+                    (fade.to_dcomp(dev), zoom.to_dcomp(dev), zoom.to_dcomp(dev))
+                {
+                    let _ = self.menu.effect.SetOpacity(&o);
+                    let _ = self.menu.scale.SetScaleX(&zx);
+                    let _ = self.menu.scale.SetScaleY(&zy);
+                }
+            } else {
+                let _ = self.menu.effect.SetOpacity2(1.0);
+                let _ = self.menu.scale.SetScaleX2(1.0);
+                let _ = self.menu.scale.SetScaleY2(1.0);
             }
+            let _ = dev.Commit();
+            let _ = SetWindowPos(
+                self.menu.hwnd,
+                Some(HWND_TOPMOST),
+                x,
+                y,
+                w_px,
+                h_px,
+                SWP_SHOWWINDOW,
+            );
+            let _ = SetForegroundWindow(self.menu.hwnd);
         }
-        M_LIGHT => {
-            with_app(|a| a.set_theme(ThemeKind::Light));
+        self.menu.visible = true;
+    }
+
+    fn close_menu(&mut self) {
+        if !self.menu.visible {
+            return;
         }
-        M_DARK => {
-            with_app(|a| a.set_theme(ThemeKind::Dark));
+        self.menu.visible = false;
+        // SAFETY: our window.
+        unsafe {
+            let _ = ShowWindow(self.menu.hwnd, SW_HIDE);
         }
-        M_GLASS => {
-            with_app(|a| a.set_theme(ThemeKind::Glass));
+        if !self.over_popup && self.hover.is_none() {
+            self.arm_grace();
         }
-        M_MOTION => {
-            with_app(|a| a.reduce_motion_user = !a.reduce_motion_user);
-        }
-        M_SIMULATE => {
-            with_app(|a| {
-                if let Some(mut o) = a.providers[1].observation().cloned() {
+    }
+
+    fn perform(&mut self, a: Action) {
+        match a {
+            Action::Quit => {
+                // SAFETY: destroying our windows ends the message loop.
+                unsafe {
+                    let _ = DestroyWindow(self.menu.hwnd);
+                    let _ = DestroyWindow(self.popup.hwnd);
+                    let _ = DestroyWindow(self.ring_hwnd);
+                }
+            }
+            Action::RefreshCodex => {
+                refresh_codex(
+                    self.ring_hwnd.0 as isize,
+                    self.mailbox.clone(),
+                    self.codex_busy.clone(),
+                );
+            }
+            Action::Theme(k) => self.set_theme(k),
+            Action::ToggleMotion => self.reduce_motion_user = !self.reduce_motion_user,
+            Action::Simulate => {
+                if let Some(mut o) = self.providers[1].observation().cloned() {
                     for w in o.windows.iter_mut() {
                         if w.kind == WindowKind::FiveHour {
                             w.used_percent = if w.used_percent >= 93.0 {
@@ -1145,12 +1396,11 @@ fn open_menu(owner: HWND) {
                             };
                         }
                     }
-                    o.observed_at = Some(a.now());
-                    a.accept(1, Feed::Ready(o));
+                    o.observed_at = Some(self.now());
+                    self.accept(1, Feed::Ready(o));
                 }
-            });
+            }
         }
-        _ => {}
     }
 }
 
@@ -1176,93 +1426,104 @@ fn lparam_pt(l: LPARAM) -> POINT {
     }
 }
 
+fn kill(hwnd: HWND, id: usize) {
+    // SAFETY: timer on our window.
+    unsafe {
+        let _ = KillTimer(Some(hwnd), id);
+    }
+}
+
 extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    let handled = match msg {
+    match msg {
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
-        WM_MOUSEMOVE => with_app(|a| {
-            track_leave(hwnd);
-            a.cancel_grace();
-            let pt = lparam_pt(lp);
-            if let Some(d) = a.drag.as_mut() {
+        WM_MOUSEMOVE => {
+            with_app(|a| {
+                track_leave(hwnd);
+                a.cancel_grace();
+                if let Some(d) = a.drag.as_mut() {
+                    let mut sp = POINT::default();
+                    // SAFETY: cursor and metrics queries.
+                    let (cx, cy) = unsafe {
+                        let _ = GetCursorPos(&mut sp);
+                        (GetSystemMetrics(SM_CXDRAG), GetSystemMetrics(SM_CYDRAG))
+                    };
+                    if !d.active && ((sp.x - d.start.x).abs() > cx || (sp.y - d.start.y).abs() > cy)
+                    {
+                        d.active = true;
+                    }
+                    if d.active {
+                        let (nx, ny) =
+                            (d.origin.x + sp.x - d.start.x, d.origin.y + sp.y - d.start.y);
+                        a.pending_show = None;
+                        kill(hwnd, T_DWELL);
+                        // Follow the pointer directly; details hide, rings settle.
+                        // SAFETY: our window.
+                        unsafe {
+                            let _ = SetWindowPos(
+                                hwnd,
+                                None,
+                                nx,
+                                ny,
+                                0,
+                                0,
+                                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+                            );
+                        }
+                        if a.popup.state != PopState::Hidden {
+                            a.finish_hide();
+                        }
+                        return;
+                    }
+                }
+                let idx = a.hit(lparam_pt(lp));
+                if idx != a.hover {
+                    a.set_hover(idx);
+                    kill(hwnd, T_DWELL);
+                    match idx {
+                        Some(i)
+                            if !(a.popup.state == PopState::Shown
+                                && a.popup.provider == Some(i)) =>
+                        {
+                            a.pending_show = Some(i);
+                            // SAFETY: timer on our window.
+                            unsafe {
+                                SetTimer(Some(hwnd), T_DWELL, HOVER_DWELL_MS, None);
+                            }
+                        }
+                        Some(_) => {}
+                        None => a.arm_grace(),
+                    }
+                }
+            });
+        }
+        WM_MOUSELEAVE => {
+            with_app(|a| {
+                a.set_hover(None);
+                a.pending_show = None;
+                kill(hwnd, T_DWELL);
+                a.arm_grace();
+            });
+        }
+        WM_LBUTTONDOWN => {
+            with_app(|a| {
                 let mut sp = POINT::default();
-                // SAFETY: cursor query.
+                // SAFETY: capture for press/drag/click disambiguation.
                 unsafe {
                     let _ = GetCursorPos(&mut sp);
+                    SetCapture(hwnd);
                 }
-                // SAFETY: metrics query.
-                let (cx, cy) =
-                    unsafe { (GetSystemMetrics(SM_CXDRAG), GetSystemMetrics(SM_CYDRAG)) };
-                if !d.active && ((sp.x - d.start.x).abs() > cx || (sp.y - d.start.y).abs() > cy) {
-                    d.active = true;
-                }
-                if d.active {
-                    let (nx, ny) = (d.origin.x + sp.x - d.start.x, d.origin.y + sp.y - d.start.y);
-                    // Follow the pointer directly; details hide and transitions cancel.
-                    a.pending_show = None;
-                    // SAFETY: our windows.
-                    unsafe {
-                        let _ = KillTimer(Some(hwnd), T_DWELL);
-                        let _ = SetWindowPos(
-                            hwnd,
-                            None,
-                            nx,
-                            ny,
-                            0,
-                            0,
-                            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
-                        );
-                    }
-                    if a.popup.state != PopState::Hidden {
-                        a.finish_hide();
-                    }
-                    return;
-                }
-            }
-            let idx = a.hit(pt.y);
-            if idx != a.hover {
-                a.hover = idx;
-                // SAFETY: timer on our window.
-                unsafe {
-                    let _ = KillTimer(Some(hwnd), T_DWELL);
-                    if let Some(i) = idx
-                        && !(a.popup.state == PopState::Shown && a.popup.provider == Some(i))
-                    {
-                        a.pending_show = Some(i);
-                        SetTimer(Some(hwnd), T_DWELL, HOVER_DWELL_MS, None);
-                    }
-                }
-                if idx.is_none() {
-                    a.arm_grace();
-                }
-            }
-        }),
-        WM_MOUSELEAVE => with_app(|a| {
-            a.hover = None;
-            a.pending_show = None;
-            // SAFETY: timer on our window.
-            unsafe {
-                let _ = KillTimer(Some(hwnd), T_DWELL);
-            }
-            a.arm_grace();
-        }),
-        WM_LBUTTONDOWN => with_app(|a| {
-            let mut sp = POINT::default();
-            // SAFETY: capture for press/drag/click disambiguation.
-            unsafe {
-                let _ = GetCursorPos(&mut sp);
-                SetCapture(hwnd);
-            }
-            let r = a.ring_rect();
-            a.drag = Some(Drag {
-                index: a.hit(lparam_pt(lp).y),
-                start: sp,
-                origin: POINT {
-                    x: r.left,
-                    y: r.top,
-                },
-                active: false,
+                let r = a.ring_rect();
+                a.drag = Some(Drag {
+                    index: a.hit(lparam_pt(lp)),
+                    start: sp,
+                    origin: POINT {
+                        x: r.left,
+                        y: r.top,
+                    },
+                    active: false,
+                });
             });
-        }),
+        }
         WM_LBUTTONUP => {
             with_app(|a| {
                 let d = a.drag.take();
@@ -1294,130 +1555,120 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                         a.show_popup(p);
                     }
                 } else if let Some(i) = d.index
-                    && a.hit(lparam_pt(lp).y) == Some(i)
+                    && a.hit(lparam_pt(lp)) == Some(i)
                 {
                     // Click without drag: toggle the pin.
-                    if a.pinned == Some(i) {
-                        a.pinned = None;
-                    } else {
-                        a.pinned = Some(i);
-                    }
+                    a.pinned = if a.pinned == Some(i) { None } else { Some(i) };
                     a.pending_show = None;
-                    // SAFETY: timer on our window.
-                    unsafe {
-                        let _ = KillTimer(Some(hwnd), T_DWELL);
-                    }
+                    kill(hwnd, T_DWELL);
                     a.show_popup(i);
                 }
-            })
+            });
         }
-        WM_CAPTURECHANGED => with_app(|a| {
-            // Capture loss cancels activation (a drag already moved stays where it is).
-            if let Some(d) = a.drag.take()
-                && d.active
-            {
-                // SAFETY: our window.
+        WM_CAPTURECHANGED => {
+            with_app(|a| {
+                // Capture loss cancels an unfinished drag.
+                if let Some(d) = a.drag.take()
+                    && d.active
+                {
+                    // SAFETY: our window.
+                    unsafe {
+                        let _ = SetWindowPos(
+                            hwnd,
+                            None,
+                            d.origin.x,
+                            d.origin.y,
+                            0,
+                            0,
+                            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+                        );
+                    }
+                }
+            });
+        }
+        WM_RBUTTONUP => {
+            with_app(|a| a.open_menu());
+        }
+        WM_TIMER => {
+            with_app(|a| match wp.0 {
+                T_DWELL => {
+                    kill(hwnd, T_DWELL);
+                    if let Some(i) = a.pending_show.take()
+                        && a.hover == Some(i)
+                    {
+                        a.show_popup(i);
+                    }
+                }
+                T_DISMISS => {
+                    a.cancel_grace();
+                    a.on_grace_expired();
+                }
+                T_HIDE_DONE => a.finish_hide(),
+                T_MINUTE => {
+                    if let (PopState::Shown, Some(i)) = (a.popup.state, a.popup.provider) {
+                        a.show_popup(i);
+                    } else {
+                        kill(hwnd, T_MINUTE);
+                    }
+                }
+                T_EXPIRY => {
+                    a.render_rings();
+                    if let (PopState::Shown, Some(i)) = (a.popup.state, a.popup.provider) {
+                        a.show_popup(i);
+                    }
+                    a.schedule_expiry();
+                }
+                _ => {}
+            });
+        }
+        WM_APP_DATA => {
+            with_app(|a| {
+                let items: Vec<(usize, Feed)> = std::mem::take(&mut *a.mailbox.lock().unwrap());
+                for (i, f) in items {
+                    a.accept(i, f);
+                }
+            });
+        }
+        WM_APP_FRAME => {
+            with_app(|a| a.on_frame());
+        }
+        WM_DPICHANGED => {
+            with_app(|a| {
+                // SAFETY: lParam points to the suggested rect for this message.
                 unsafe {
+                    let r = &*(lp.0 as *const RECT);
                     let _ = SetWindowPos(
                         hwnd,
                         None,
-                        d.origin.x,
-                        d.origin.y,
-                        0,
-                        0,
-                        SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+                        r.left,
+                        r.top,
+                        r.right - r.left,
+                        r.bottom - r.top,
+                        SWP_NOZORDER | SWP_NOACTIVATE,
                     );
                 }
-            }
-        }),
-        WM_RBUTTONUP => {
-            open_menu(hwnd);
-            Some(())
+                for r in a.rings.iter_mut() {
+                    r.surface = None;
+                }
+                a.layout_rings();
+                a.render_rings();
+                if a.popup.state != PopState::Hidden {
+                    a.finish_hide();
+                }
+            });
         }
-        WM_TIMER => with_app(|a| match wp.0 {
-            T_DWELL => {
-                // SAFETY: one-shot.
-                unsafe {
-                    let _ = KillTimer(Some(hwnd), T_DWELL);
-                }
-                if let Some(i) = a.pending_show.take()
-                    && a.hover == Some(i)
-                {
-                    a.show_popup(i);
-                }
-            }
-            T_DISMISS => {
-                a.cancel_grace();
-                a.on_grace_expired();
-            }
-            T_HIDE_DONE => a.finish_hide(),
-            T_RING_ANIM => {
-                let done = a.displayed.iter().all(|d| d.iter().all(|t| t.done()));
-                a.render_rings();
-                if done {
-                    // SAFETY: stop frames when settled.
-                    unsafe {
-                        let _ = KillTimer(Some(hwnd), T_RING_ANIM);
-                    }
-                }
-            }
-            T_MINUTE => {
-                if let (PopState::Shown, Some(i)) = (a.popup.state, a.popup.provider) {
-                    a.show_popup(i);
-                } else {
-                    // SAFETY: timer on our window.
-                    unsafe {
-                        let _ = KillTimer(Some(hwnd), T_MINUTE);
-                    }
-                }
-            }
-            T_EXPIRY => {
-                a.render_rings();
-                if let (PopState::Shown, Some(i)) = (a.popup.state, a.popup.provider) {
-                    a.show_popup(i);
-                }
-                a.schedule_expiry();
-            }
-            _ => {}
-        }),
-        WM_APP_DATA => with_app(|a| {
-            let items: Vec<(usize, Feed)> = std::mem::take(&mut *a.mailbox.lock().unwrap());
-            for (i, f) in items {
-                a.accept(i, f);
-            }
-        }),
-        WM_DPICHANGED => with_app(|a| {
-            // SAFETY: lParam points to the suggested rect for this message.
-            unsafe {
-                let r = &*(lp.0 as *const RECT);
-                let _ = SetWindowPos(
-                    hwnd,
-                    None,
-                    r.left,
-                    r.top,
-                    r.right - r.left,
-                    r.bottom - r.top,
-                    SWP_NOZORDER | SWP_NOACTIVATE,
-                );
-            }
-            a.ring_surface = None;
-            a.render_rings();
-            if a.popup.state != PopState::Hidden {
-                a.finish_hide();
-            }
-        }),
-        WM_SETTINGCHANGE => with_app(|a| {
-            let k = a.theme.kind;
-            a.set_theme(k);
-        }),
+        WM_SETTINGCHANGE => {
+            with_app(|a| {
+                let k = a.theme.kind;
+                a.set_theme(k);
+            });
+        }
         WM_DESTROY => {
             // SAFETY: ends the message loop.
             unsafe { PostQuitMessage(0) };
-            Some(())
         }
-        _ => None,
-    };
-    let _ = handled;
+        _ => {}
+    }
     // SAFETY: default processing.
     unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
 }
@@ -1438,7 +1689,87 @@ extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 a.arm_grace();
             });
         }
-        WM_RBUTTONUP => open_menu(hwnd),
+        WM_RBUTTONUP => {
+            with_app(|a| a.open_menu());
+        }
+        _ => {}
+    }
+    // SAFETY: default processing.
+    unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
+}
+
+extern "system" fn menu_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    match msg {
+        WM_MOUSEMOVE => {
+            with_app(|a| {
+                track_leave(hwnd);
+                let s = a.dpi() / 96.0;
+                let m = paint::shadow_margin(&a.theme);
+                let pt = lparam_pt(lp);
+                let h = menu::hit(&a.menu.rows, m, pt.x as f32 / s, pt.y as f32 / s);
+                if h != a.menu.hover {
+                    a.menu.hover = h;
+                    a.render_menu();
+                }
+            });
+        }
+        WM_MOUSELEAVE => {
+            with_app(|a| {
+                if a.menu.hover.is_some() {
+                    a.menu.hover = None;
+                    a.render_menu();
+                }
+            });
+        }
+        WM_LBUTTONUP => {
+            with_app(|a| {
+                let s = a.dpi() / 96.0;
+                let m = paint::shadow_margin(&a.theme);
+                let pt = lparam_pt(lp);
+                if let Some(t) = menu::hit(&a.menu.rows, m, pt.x as f32 / s, pt.y as f32 / s)
+                    && let Some(act) = menu::action(&a.menu.rows, t)
+                {
+                    a.close_menu();
+                    a.perform(act);
+                }
+            });
+        }
+        WM_ACTIVATE => {
+            if (wp.0 & 0xFFFF) as u32 == WA_INACTIVE {
+                with_app(|a| a.close_menu());
+            }
+        }
+        WM_KEYDOWN => {
+            with_app(|a| {
+                let key = wp.0 as u16;
+                let order = menu::targets(&a.menu.rows);
+                let pos = a
+                    .menu
+                    .hover
+                    .and_then(|h| order.iter().position(|t| *t == h));
+                if key == VK_ESCAPE.0 {
+                    a.close_menu();
+                } else if key == VK_DOWN.0 || key == VK_UP.0 {
+                    if !order.is_empty() {
+                        let n = order.len();
+                        let next = match (pos, key == VK_DOWN.0) {
+                            (None, true) => 0,
+                            (None, false) => n - 1,
+                            (Some(p), true) => (p + 1) % n,
+                            (Some(p), false) => (p + n - 1) % n,
+                        };
+                        a.menu.hover = Some(order[next]);
+                        a.render_menu();
+                    }
+                } else if (key == VK_RETURN.0 || key == VK_SPACE.0)
+                    && let Some(t) = a.menu.hover
+                    && let Some(act) = menu::action(&a.menu.rows, t)
+                {
+                    a.close_menu();
+                    a.perform(act);
+                }
+            });
+        }
         _ => {}
     }
     // SAFETY: default processing.

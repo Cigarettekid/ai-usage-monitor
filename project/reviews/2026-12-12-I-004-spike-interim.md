@@ -80,3 +80,25 @@ The spike is **disposable** (`crates/aum-widget-spike`) and is not production co
 - `cargo test --workspace`: 47 passed (15 domain, 26 providers, 6 spike).
 - Screenshots of the ring stack and of the dark, light and glass popups were reviewed during the session; they are not committed. The `--open N [--pin]` option opens details at startup, so no pointer input is needed for review.
 - Live run: Codex 26% / 7% with resets at 3:17 PM and Dec 18 11:05 PM PST, matching `aum-qualify`. No Codex helper process was left running afterwards.
+
+## Iteration 2: owner UI directions (2026-12-12)
+- **Rings**
+  - Rings show remaining in provider colors: Claude orange, OpenAI green; red below 10% remaining; grey when stale or reset-pending.
+  - Real provider logos in the center, loaded at runtime from the installed extensions; the monogram is the fallback.
+  - Hover grows a ring ×1.10 (compositor scale, 220 ms).
+  - Arcs sweep in over 750 ms on hover and on every new reading. Frames are paced by `DwmFlush` on a helper thread that runs only while an arc animates.
+- **Popup**
+  - Opens with a zoom from 0.90 out of the panel corner nearest the ring, plus a fade: cubic-bezier(0.16, 1, 0.3, 1), 380 ms zoom and 220 ms fade.
+  - Closes with a fade to 96%, 170 ms.
+  - Compositor curves are now piecewise Hermite fits of any easing curve.
+  - The header shows the logo, the provider name, the plan in muted text (trimmed with "…"), the pin glyph and the chip.
+- **Custom menu** (its own window; activated only while open, so an outside click or Escape closes it)
+  - Dark rounded panel, icon rows, a segmented Light / Dark / Glass control, a Reduce motion toggle switch, a memory readout, and a red-on-hover Quit.
+  - Opens with a 160 ms zoom and fade from the cursor corner.
+  - Arrow keys and Enter work.
+- **Measured:**
+  - popup show median 3.2 ms, p95 3.5 ms;
+  - all rings per animation frame: median 0.09 ms;
+  - live idle 60 s: 14.4 MB private, 27.4 MB working set, 0.0016% CPU (up from 9.1 MB: SVG documents and per-ring visuals).
+- **Checks:** clippy clean; workspace tests pass (spike: 9).
+- **Verified only by the owner (needs pointer input):** hover growth, arc sweep, popup zoom feel and the menu hover states.

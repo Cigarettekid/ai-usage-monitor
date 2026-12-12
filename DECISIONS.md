@@ -1,5 +1,22 @@
 # Owner decisions
 
+## 2026-12-12 · owner UI directions during the I-004 spike
+The owner gave these directions while reviewing the spike. Claude applied them in the spike only; the production design (UI_DESIGN.md) still needs an Astra revision.
+- **Order of work:** UI first; the Claude refresh logic is revisited afterwards. Only `/usage` refreshes the Claude cache (both refreshes on 2026-12-12 were owner-typed).
+- **Rings show remaining, not consumed.** The colored arc is what is left. This supersedes the Round 2 wording "outer 5h and inner weekly consumption".
+- **Provider colors:** Codex OpenAI green (#10A37F), Claude orange (#D97757).
+- **Center mark:** the provider's logo replaces the text monogram.
+  - The spike loads the marks at runtime from the provider's own installed VS Code extension and never stores them in the repository.
+  - Distribution use still needs a rights/trademark decision.
+- **Low remaining turns red:** by default when less than 10% is left (configurable later, Q17).
+- **Popup motion:** smooth, Apple-like opening instead of a jump. The spike uses a zoom from 0.90 and a fade, with a fast-start, gentle-settle curve, no overshoot, 380 ms.
+- **Ring hover:** the ring grows slightly (×1.10) and its arcs sweep in when hovered or refreshed.
+  - This deliberately departs from UI_DESIGN "never animate through invented values".
+  - Accessibility values and text still update immediately.
+  - Reduce motion and the Windows animation setting disable it.
+- **Right-click menu:** a modern custom dark menu with settings, replacing the Windows default menu.
+- **Open for the owner:** should the popup bars also show remaining? They still show used, as in the reference screenshot.
+
 ## 2026-12-12 · P-005 final plan approval
 
 The owner states that the owner and Astra both approve the entire plan, and authorizes coding. The approved revision is **ee28029** on docs/p-007-provider-refresh: P-004 as amended by P-006 and P-007 revision 2, plus the [Astra review](project/reviews/2026-12-12-P-007-astra.md) notes. Those notes are:

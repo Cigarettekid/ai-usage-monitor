@@ -1,4 +1,5 @@
-//! Drawing: ring icons and the detail popup. All coordinates are DIPs.
+//! Drawing: ring icons, the detail popup and the context menu. All coordinates
+//! are DIPs.
 
 use std::f32::consts::PI;
 
@@ -9,21 +10,24 @@ use windows::Win32::Graphics::Direct2D::Common::{
 use windows::Win32::Graphics::Direct2D::{
     D2D1_ARC_SEGMENT, D2D1_ARC_SIZE_LARGE, D2D1_ARC_SIZE_SMALL, D2D1_CAP_STYLE_FLAT,
     D2D1_CAP_STYLE_ROUND, D2D1_DASH_STYLE_CUSTOM, D2D1_DASH_STYLE_SOLID,
-    D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_ELLIPSE, D2D1_LINE_JOIN_ROUND, D2D1_ROUNDED_RECT,
+    D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_ELLIPSE, D2D1_LINE_JOIN_ROUND, D2D1_ROUNDED_RECT,
     D2D1_STROKE_STYLE_PROPERTIES1, D2D1_STROKE_TRANSFORM_TYPE_NORMAL,
-    D2D1_SWEEP_DIRECTION_CLOCKWISE, ID2D1DeviceContext, ID2D1SolidColorBrush, ID2D1StrokeStyle1,
+    D2D1_SWEEP_DIRECTION_CLOCKWISE, ID2D1DeviceContext, ID2D1DeviceContext5, ID2D1SolidColorBrush,
+    ID2D1StrokeStyle1, ID2D1SvgDocument,
 };
 use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FONT_FEATURE, DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES, DWRITE_FONT_STRETCH_NORMAL,
     DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT, DWRITE_FONT_WEIGHT_NORMAL,
     DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT,
     DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING,
-    DWRITE_TEXT_RANGE, DWRITE_WORD_WRAPPING_NO_WRAP, IDWriteFactory,
+    DWRITE_TEXT_METRICS, DWRITE_TEXT_RANGE, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER,
+    DWRITE_WORD_WRAPPING_NO_WRAP, IDWriteFactory,
 };
-use windows::core::{HSTRING, w};
-use windows_numerics::Vector2;
+use windows::core::{HSTRING, Interface, w};
+use windows_numerics::{Matrix3x2, Vector2};
 
 use crate::gfx::Gfx;
+use crate::logo::Logos;
 use crate::model::{self, Feed, Freshness, ProviderView};
 
 // ---------------- theme ----------------
@@ -41,9 +45,17 @@ pub struct Theme {
     pub dark: bool,
     pub surface: D2D1_COLOR_F,
     pub text: D2D1_COLOR_F,
-    pub fill: D2D1_COLOR_F,
+    pub accent: D2D1_COLOR_F,
     pub warn: D2D1_COLOR_F,
+    pub danger: D2D1_COLOR_F,
 }
+
+/// Below this remaining fraction a ring or bar turns red (owner default 10%).
+pub const LOW_REMAINING: f32 = 0.10;
+
+/// Provider brand colors: Claude orange and OpenAI green.
+pub const CLAUDE_ORANGE: D2D1_COLOR_F = hex(0xD97757, 1.0);
+pub const OPENAI_GREEN: D2D1_COLOR_F = hex(0x10A37F, 1.0);
 
 const fn hex(rgb: u32, a: f32) -> D2D1_COLOR_F {
     D2D1_COLOR_F {
@@ -54,8 +66,15 @@ const fn hex(rgb: u32, a: f32) -> D2D1_COLOR_F {
     }
 }
 
-fn alpha(c: D2D1_COLOR_F, a: f32) -> D2D1_COLOR_F {
+pub fn alpha(c: D2D1_COLOR_F, a: f32) -> D2D1_COLOR_F {
     D2D1_COLOR_F { a: c.a * a, ..c }
+}
+
+pub fn provider_color(p: ProviderId) -> D2D1_COLOR_F {
+    match p {
+        ProviderId::Claude => CLAUDE_ORANGE,
+        ProviderId::Codex => OPENAI_GREEN,
+    }
 }
 
 impl Theme {
@@ -65,35 +84,33 @@ impl Theme {
             ThemeKind::Dark => true,
             ThemeKind::Glass => system_dark,
         };
-        let (surface, text, fill, warn) = if dark {
-            (
-                hex(0x1B1D22, 1.0),
-                hex(0xF5F7FA, 1.0),
-                hex(0x55ABFF, 1.0),
-                hex(0xFFB547, 1.0),
-            )
+        if dark {
+            Self {
+                kind,
+                dark,
+                surface: hex(0x1B1D22, 1.0),
+                text: hex(0xF5F7FA, 1.0),
+                accent: hex(0x55ABFF, 1.0),
+                warn: hex(0xFFB547, 1.0),
+                danger: hex(0xFF5A5F, 1.0),
+            }
         } else {
-            (
-                hex(0xFFFFFF, 1.0),
-                hex(0x172033, 1.0),
-                hex(0x075CB5, 1.0),
-                hex(0xA14F00, 1.0),
-            )
-        };
-        Self {
-            kind,
-            dark,
-            surface,
-            text,
-            fill,
-            warn,
+            Self {
+                kind,
+                dark,
+                surface: hex(0xFFFFFF, 1.0),
+                text: hex(0x172033, 1.0),
+                accent: hex(0x075CB5, 1.0),
+                warn: hex(0xA14F00, 1.0),
+                danger: hex(0xD92D20, 1.0),
+            }
         }
     }
-    fn muted(&self) -> D2D1_COLOR_F {
+    pub fn muted(&self) -> D2D1_COLOR_F {
         alpha(self.text, 0.70)
     }
-    fn track(&self) -> D2D1_COLOR_F {
-        alpha(self.text, 0.16)
+    pub fn track(&self) -> D2D1_COLOR_F {
+        alpha(self.text, 0.14)
     }
 }
 
@@ -104,8 +121,56 @@ pub struct Painter<'a> {
     pub gfx: &'a Gfx,
 }
 
+pub struct TextStyle {
+    pub size: f32,
+    pub weight: DWRITE_FONT_WEIGHT,
+    pub align: DWRITE_TEXT_ALIGNMENT,
+    pub color: D2D1_COLOR_F,
+    pub tabular: bool,
+}
+
+impl TextStyle {
+    pub fn new(size: f32, color: D2D1_COLOR_F) -> Self {
+        Self {
+            size,
+            weight: DWRITE_FONT_WEIGHT_NORMAL,
+            align: DWRITE_TEXT_ALIGNMENT_LEADING,
+            color,
+            tabular: false,
+        }
+    }
+    pub fn semibold(mut self) -> Self {
+        self.weight = DWRITE_FONT_WEIGHT_SEMI_BOLD;
+        self
+    }
+    pub fn right(mut self) -> Self {
+        self.align = DWRITE_TEXT_ALIGNMENT_TRAILING;
+        self
+    }
+    pub fn center(mut self) -> Self {
+        self.align = DWRITE_TEXT_ALIGNMENT_CENTER;
+        self
+    }
+    pub fn tabular(mut self) -> Self {
+        self.tabular = true;
+        self
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+pub const fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
+    Rect { x, y, w, h }
+}
+
 impl Painter<'_> {
-    fn brush(&self, c: D2D1_COLOR_F) -> ID2D1SolidColorBrush {
+    pub fn brush(&self, c: D2D1_COLOR_F) -> ID2D1SolidColorBrush {
         // SAFETY: brush creation on a live device context.
         unsafe { self.dc.CreateSolidColorBrush(&c, None).expect("brush") }
     }
@@ -139,80 +204,106 @@ impl Painter<'_> {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn text(
-        &self,
-        s: &str,
-        size: f32,
-        weight: DWRITE_FONT_WEIGHT,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        align: DWRITE_TEXT_ALIGNMENT,
-        color: D2D1_COLOR_F,
-        tabular: bool,
-    ) {
-        text_impl(
-            self,
-            w!("Segoe UI Variable Text"),
-            s,
-            size,
-            weight,
-            (x, y, w, h),
-            align,
-            color,
-            tabular,
-        );
+    /// Draws text (trimmed with an ellipsis when too long); returns its width.
+    pub fn text(&self, s: &str, r: Rect, st: &TextStyle) {
+        self.text_in(w!("Segoe UI Variable Text"), s, r, st);
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn icon(&self, glyph: char, size: f32, x: f32, y: f32, w: f32, h: f32, color: D2D1_COLOR_F) {
-        text_impl(
-            self,
-            w!("Segoe Fluent Icons"),
-            &glyph.to_string(),
-            size,
-            DWRITE_FONT_WEIGHT_NORMAL,
-            (x, y, w, h),
-            DWRITE_TEXT_ALIGNMENT_CENTER,
-            color,
-            false,
-        );
+    /// Like `text`, returning the drawn width.
+    pub fn text_w(&self, s: &str, r: Rect, st: &TextStyle) -> f32 {
+        self.text_in(w!("Segoe UI Variable Text"), s, r, st)
     }
 
-    fn round_rect(&self, x: f32, y: f32, w: f32, h: f32, r: f32, c: D2D1_COLOR_F) {
+    pub fn icon(&self, glyph: char, size: f32, r: Rect, color: D2D1_COLOR_F) {
+        let st = TextStyle::new(size, color).center();
+        self.text_in(w!("Segoe Fluent Icons"), &glyph.to_string(), r, &st);
+    }
+
+    fn text_in(&self, family: windows::core::PCWSTR, s: &str, r: Rect, st: &TextStyle) -> f32 {
+        let dw: &IDWriteFactory = &self.gfx.dwrite;
+        let wide: Vec<u16> = s.encode_utf16().collect();
+        // SAFETY: DirectWrite objects created and used on this thread only.
+        unsafe {
+            let fmt = dw
+                .CreateTextFormat(
+                    family,
+                    None,
+                    st.weight,
+                    DWRITE_FONT_STYLE_NORMAL,
+                    DWRITE_FONT_STRETCH_NORMAL,
+                    st.size,
+                    &HSTRING::from(""),
+                )
+                .expect("format");
+            let _ = fmt.SetTextAlignment(st.align);
+            let _ = fmt.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            let _ = fmt.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+            if let Ok(sign) = dw.CreateEllipsisTrimmingSign(&fmt) {
+                let trim = DWRITE_TRIMMING {
+                    granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER,
+                    delimiter: 0,
+                    delimiterCount: 0,
+                };
+                let _ = fmt.SetTrimming(&trim, &sign);
+            }
+            let layout = dw.CreateTextLayout(&wide, &fmt, r.w, r.h).expect("layout");
+            if st.tabular {
+                let typo = dw.CreateTypography().expect("typography");
+                let _ = typo.AddFontFeature(DWRITE_FONT_FEATURE {
+                    nameTag: DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES,
+                    parameter: 1,
+                });
+                let _ = layout.SetTypography(
+                    &typo,
+                    DWRITE_TEXT_RANGE {
+                        startPosition: 0,
+                        length: wide.len() as u32,
+                    },
+                );
+            }
+            self.dc.DrawTextLayout(
+                Vector2 { x: r.x, y: r.y },
+                &layout,
+                &self.brush(st.color),
+                D2D1_DRAW_TEXT_OPTIONS_CLIP,
+            );
+            let mut m = DWRITE_TEXT_METRICS::default();
+            let _ = layout.GetMetrics(&mut m);
+            m.width.min(r.w)
+        }
+    }
+
+    pub fn fill_round(&self, r: Rect, radius: f32, c: D2D1_COLOR_F) {
         let rr = D2D1_ROUNDED_RECT {
             rect: D2D_RECT_F {
-                left: x,
-                top: y,
-                right: x + w,
-                bottom: y + h,
+                left: r.x,
+                top: r.y,
+                right: r.x + r.w,
+                bottom: r.y + r.h,
             },
-            radiusX: r,
-            radiusY: r,
+            radiusX: radius,
+            radiusY: radius,
         };
         // SAFETY: drawing on an active target.
         unsafe { self.dc.FillRoundedRectangle(&rr, &self.brush(c)) }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn round_rect_edge(&self, x: f32, y: f32, w: f32, h: f32, r: f32, c: D2D1_COLOR_F, sw: f32) {
+    pub fn edge_round(&self, r: Rect, radius: f32, c: D2D1_COLOR_F, sw: f32) {
         let rr = D2D1_ROUNDED_RECT {
             rect: D2D_RECT_F {
-                left: x,
-                top: y,
-                right: x + w,
-                bottom: y + h,
+                left: r.x,
+                top: r.y,
+                right: r.x + r.w,
+                bottom: r.y + r.h,
             },
-            radiusX: r,
-            radiusY: r,
+            radiusX: radius,
+            radiusY: radius,
         };
         // SAFETY: drawing on an active target.
         unsafe { self.dc.DrawRoundedRectangle(&rr, &self.brush(c), sw, None) }
     }
 
-    fn circle(&self, cx: f32, cy: f32, r: f32, c: D2D1_COLOR_F) {
+    pub fn circle(&self, cx: f32, cy: f32, r: f32, c: D2D1_COLOR_F) {
         let e = D2D1_ELLIPSE {
             point: Vector2 { x: cx, y: cy },
             radiusX: r,
@@ -222,7 +313,7 @@ impl Painter<'_> {
         unsafe { self.dc.FillEllipse(&e, &self.brush(c)) }
     }
 
-    fn ring(&self, cx: f32, cy: f32, r: f32, c: D2D1_COLOR_F, sw: f32, dashes: Option<&[f32]>) {
+    pub fn ring(&self, cx: f32, cy: f32, r: f32, c: D2D1_COLOR_F, sw: f32, dashes: Option<&[f32]>) {
         let e = D2D1_ELLIPSE {
             point: Vector2 { x: cx, y: cy },
             radiusX: r,
@@ -234,9 +325,9 @@ impl Painter<'_> {
     }
 
     /// Clockwise arc from 12 o'clock covering `frac` of the circle.
-    fn arc(&self, cx: f32, cy: f32, r: f32, frac: f32, c: D2D1_COLOR_F, sw: f32) {
+    pub fn arc(&self, cx: f32, cy: f32, r: f32, frac: f32, c: D2D1_COLOR_F, sw: f32) {
         let frac = frac.clamp(0.0, 1.0);
-        if frac <= 0.001 {
+        if frac <= 0.002 {
             return;
         }
         if frac >= 0.999 {
@@ -274,59 +365,49 @@ impl Painter<'_> {
                 .DrawGeometry(&geo, &self.brush(c), sw, &self.stroke(true, None));
         }
     }
+
+    /// Draws an SVG mark into a `size` square at (x, y).
+    pub fn svg(&self, doc: &ID2D1SvgDocument, x: f32, y: f32, size: f32) {
+        // SAFETY: transform saved and restored around the draw.
+        unsafe {
+            let Ok(dc5) = self.dc.cast::<ID2D1DeviceContext5>() else {
+                return;
+            };
+            let mut old = Matrix3x2::default();
+            self.dc.GetTransform(&mut old);
+            let _ = doc.SetViewportSize(D2D_SIZE_F {
+                width: size,
+                height: size,
+            });
+            self.dc.SetTransform(&(Matrix3x2::translation(x, y) * old));
+            dc5.DrawSvgDocument(doc);
+            self.dc.SetTransform(&old);
+        }
+    }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn text_impl(
-    p: &Painter,
-    family: windows::core::PCWSTR,
-    s: &str,
-    size: f32,
-    weight: DWRITE_FONT_WEIGHT,
-    (x, y, w, h): (f32, f32, f32, f32),
-    align: DWRITE_TEXT_ALIGNMENT,
-    color: D2D1_COLOR_F,
-    tabular: bool,
-) {
-    let dw: &IDWriteFactory = &p.gfx.dwrite;
-    let wide: Vec<u16> = s.encode_utf16().collect();
-    // SAFETY: DirectWrite objects created and used on this thread only.
-    unsafe {
-        let fmt = dw
-            .CreateTextFormat(
-                family,
-                None,
-                weight,
-                DWRITE_FONT_STYLE_NORMAL,
-                DWRITE_FONT_STRETCH_NORMAL,
-                size,
-                &HSTRING::from(""),
-            )
-            .expect("format");
-        let _ = fmt.SetTextAlignment(align);
-        let _ = fmt.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-        let _ = fmt.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-        let layout = dw.CreateTextLayout(&wide, &fmt, w, h).expect("layout");
-        if tabular {
-            let typo = dw.CreateTypography().expect("typography");
-            let _ = typo.AddFontFeature(DWRITE_FONT_FEATURE {
-                nameTag: DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES,
-                parameter: 1,
-            });
-            let _ = layout.SetTypography(
-                &typo,
-                DWRITE_TEXT_RANGE {
-                    startPosition: 0,
-                    length: wide.len() as u32,
-                },
-            );
+pub fn logo_for<'a>(logos: &'a Logos, p: ProviderId, t: &Theme) -> Option<&'a ID2D1SvgDocument> {
+    match p {
+        ProviderId::Claude => logos.claude.as_ref(),
+        ProviderId::Codex => {
+            if t.dark {
+                logos.codex_on_dark.as_ref()
+            } else {
+                logos.codex_on_light.as_ref()
+            }
         }
-        p.dc.DrawTextLayout(
-            Vector2 { x, y },
-            &layout,
-            &p.brush(color),
-            D2D1_DRAW_TEXT_OPTIONS_NONE,
-        );
+    }
+}
+
+/// Usage color for a remaining fraction: provider color, red when low, grey when
+/// the reading is stale or awaiting a post-reset confirmation.
+pub fn level_color(t: &Theme, provider: ProviderId, remaining: f32, muted: bool) -> D2D1_COLOR_F {
+    if muted {
+        alpha(t.text, 0.42)
+    } else if remaining < LOW_REMAINING {
+        t.danger
+    } else {
+        provider_color(provider)
     }
 }
 
@@ -335,11 +416,14 @@ fn text_impl(
 pub const RING_SIZE: f32 = 44.0;
 pub const RING_GAP: f32 = 8.0;
 
-/// What one ring icon shows. Values are the (possibly animating) displayed fractions.
+/// What one ring icon shows. `outer`/`inner` are displayed REMAINING fractions
+/// (possibly mid-animation); `*_remaining` are the true targets used for color.
 pub struct RingSpec {
     pub provider: ProviderId,
     pub outer: Option<f32>,
     pub inner: Option<f32>,
+    pub outer_remaining: f32,
+    pub inner_remaining: f32,
     pub freshness: Freshness,
     pub outer_awaiting: bool,
     pub inner_awaiting: bool,
@@ -354,73 +438,94 @@ pub fn monogram(p: ProviderId) -> &'static str {
     }
 }
 
-pub fn draw_ring(p: &Painter, t: &Theme, y0: f32, spec: &RingSpec) {
-    let (cx, cy) = (RING_SIZE / 2.0, y0 + RING_SIZE / 2.0);
-    // Opaque disc so the rings stay legible over any wallpaper.
-    p.circle(
-        cx,
-        cy,
-        21.0,
-        alpha(
-            t.surface,
-            if t.kind == ThemeKind::Glass {
-                0.86
-            } else {
-                0.96
-            },
-        ),
+/// Draws one ring centered in a RING_SIZE square at the origin.
+pub fn draw_ring(p: &Painter, t: &Theme, logos: &Logos, spec: &RingSpec) {
+    let (cx, cy) = (RING_SIZE / 2.0, RING_SIZE / 2.0);
+    let disc = alpha(
+        t.surface,
+        if t.kind == ThemeKind::Glass {
+            0.88
+        } else {
+            0.97
+        },
     );
+    p.circle(cx, cy, 21.0, disc);
     p.ring(cx, cy, 21.0, alpha(t.text, 0.10), 1.0, None);
-    let sw = 3.0;
-    let r_outer = 21.0 - 1.5 - 1.5;
-    let r_inner = r_outer - sw - 2.0;
-    let muted = matches!(spec.freshness, Freshness::Stale);
-    for (r, v, awaiting) in [
-        (r_outer, spec.outer, spec.outer_awaiting),
-        (r_inner, spec.inner, spec.inner_awaiting),
+    let sw = 3.2;
+    let r_outer = 21.0 - 1.4 - sw / 2.0;
+    let r_inner = r_outer - sw - 1.8;
+    let stale = spec.freshness == Freshness::Stale;
+    for (r, v, remaining, awaiting) in [
+        (
+            r_outer,
+            spec.outer,
+            spec.outer_remaining,
+            spec.outer_awaiting,
+        ),
+        (
+            r_inner,
+            spec.inner,
+            spec.inner_remaining,
+            spec.inner_awaiting,
+        ),
     ] {
         match v {
             Some(f) => {
                 p.ring(cx, cy, r, t.track(), sw, None);
-                let c = if muted || awaiting {
-                    alpha(t.text, 0.42)
-                } else {
-                    t.fill
-                };
-                p.arc(cx, cy, r, f, c, sw);
+                p.arc(
+                    cx,
+                    cy,
+                    r,
+                    f,
+                    level_color(t, spec.provider, remaining, stale || awaiting),
+                    sw,
+                );
             }
             // Missing data: broken neutral track.
             None => p.ring(cx, cy, r, alpha(t.text, 0.30), sw * 0.7, Some(&[1.2, 1.4])),
         }
     }
-    let label = if spec.freshness == Freshness::Missing {
-        "?"
-    } else {
-        monogram(spec.provider)
-    };
-    p.text(
-        label,
-        10.5,
-        DWRITE_FONT_WEIGHT_SEMI_BOLD,
-        cx - 10.0,
-        cy - 8.0,
-        20.0,
-        16.0,
-        DWRITE_TEXT_ALIGNMENT_CENTER,
-        t.text,
-        false,
-    );
-    if muted || spec.outer_awaiting || spec.inner_awaiting {
-        // Clock badge, bottom right.
+    let size = 15.0;
+    match (spec.freshness, logo_for(logos, spec.provider, t)) {
+        (Freshness::Missing, _) => p.text(
+            "?",
+            rect(cx - 10.0, cy - 9.0, 20.0, 18.0),
+            &TextStyle::new(13.0, t.text).semibold().center(),
+        ),
+        (_, Some(doc)) => p.svg(doc, cx - size / 2.0, cy - size / 2.0, size),
+        (_, None) => p.text(
+            monogram(spec.provider),
+            rect(cx - 10.0, cy - 8.0, 20.0, 16.0),
+            &TextStyle::new(10.5, t.text).semibold().center(),
+        ),
+    }
+    if stale || spec.outer_awaiting || spec.inner_awaiting {
         p.circle(cx + 14.5, cy + 14.5, 6.5, t.surface);
-        p.icon('\u{E823}', 9.0, cx + 8.0, cy + 8.0, 13.0, 13.0, t.text);
+        p.icon(
+            '\u{E823}',
+            9.0,
+            rect(cx + 8.0, cy + 8.0, 13.0, 13.0),
+            t.text,
+        );
     }
     if spec.selected {
-        p.ring(cx, cy, 21.8, alpha(t.fill, 0.85), 1.4, None);
+        p.ring(
+            cx,
+            cy,
+            21.9,
+            alpha(provider_color(spec.provider), 0.9),
+            1.3,
+            None,
+        );
     }
     if spec.pinned {
-        p.circle(cx + 14.5, cy - 14.5, 6.5, t.fill);
-        p.icon('\u{E840}', 8.0, cx + 8.0, cy - 21.0, 13.0, 13.0, t.surface);
+        p.circle(cx + 14.5, cy - 14.5, 6.5, provider_color(spec.provider));
+        p.icon(
+            '\u{E840}',
+            8.0,
+            rect(cx + 8.0, cy - 21.0, 13.0, 13.0),
+            hex(0xFFFFFF, 1.0),
+        );
     }
 }
 
@@ -429,53 +534,49 @@ pub fn draw_ring(p: &Painter, t: &Theme, y0: f32, spec: &RingSpec) {
 pub const POPUP_W: f32 = 340.0;
 const PAD: f32 = 16.0;
 
-/// Margin around the panel for the drawn shadow (solid themes only).
+/// Margin around panels for the drawn shadow (solid themes only).
 pub fn shadow_margin(t: &Theme) -> f32 {
     if t.kind == ThemeKind::Glass {
         0.0
     } else {
-        14.0
+        16.0
     }
 }
 
-pub fn draw_shell(p: &Painter, t: &Theme, w: f32, h: f32) {
+/// Panel background with one soft shadow (or a tint over the DWM backdrop).
+pub fn draw_panel(p: &Painter, t: &Theme, w: f32, h: f32, radius: f32) {
     let m = shadow_margin(t);
     if t.kind == ThemeKind::Glass {
-        // DWM system backdrop sits behind; add a tint so text stays crisp.
-        p.round_rect(
-            0.0,
-            0.0,
-            w,
-            h,
+        p.fill_round(
+            rect(0.0, 0.0, w, h),
             0.0,
             alpha(t.surface, if t.dark { 0.55 } else { 0.62 }),
         );
         return;
     }
-    // One soft shadow approximated with stacked translucent rounded rects.
-    for i in 0..7 {
+    let shadow = if t.dark { 0.07 } else { 0.035 };
+    for i in 0..8 {
         let g = i as f32 * 2.0;
-        p.round_rect(
-            m - g * 0.5,
-            m - g * 0.5 + 3.0,
-            w - 2.0 * m + g,
-            h - 2.0 * m + g,
-            16.0 + g * 0.5,
+        p.fill_round(
+            rect(
+                m - g * 0.5,
+                m - g * 0.5 + 4.0,
+                w - 2.0 * m + g,
+                h - 2.0 * m + g,
+            ),
+            radius + g * 0.5,
             D2D1_COLOR_F {
                 r: 0.0,
                 g: 0.0,
                 b: 0.0,
-                a: 0.035,
+                a: shadow,
             },
         );
     }
-    p.round_rect(m, m, w - 2.0 * m, h - 2.0 * m, 16.0, t.surface);
-    p.round_rect_edge(
-        m + 0.5,
-        m + 0.5,
-        w - 2.0 * m - 1.0,
-        h - 2.0 * m - 1.0,
-        15.5,
+    p.fill_round(rect(m, m, w - 2.0 * m, h - 2.0 * m), radius, t.surface);
+    p.edge_round(
+        rect(m + 0.5, m + 0.5, w - 2.0 * m - 1.0, h - 2.0 * m - 1.0),
+        radius - 0.5,
         alpha(t.text, 0.12),
         1.0,
     );
@@ -489,193 +590,156 @@ pub struct PopupSpec<'a> {
 
 /// Height of the panel content in DIPs (excluding shadow margins).
 pub fn popup_height(spec: &PopupSpec) -> f32 {
-    layout(None, None, spec)
+    layout(None, spec)
 }
 
-pub fn draw_content(p: &Painter, t: &Theme, spec: &PopupSpec) {
-    layout(Some(p), Some(t), spec);
+pub fn draw_content(p: &Painter, t: &Theme, logos: &Logos, spec: &PopupSpec) {
+    layout(Some((p, t, logos)), spec);
 }
 
-fn layout(p: Option<&Painter>, t: Option<&Theme>, spec: &PopupSpec) -> f32 {
-    let m = t.map(shadow_margin).unwrap_or(0.0);
+fn layout(ctx: Option<(&Painter, &Theme, &Logos)>, spec: &PopupSpec) -> f32 {
+    let m = ctx.map(|(_, t, _)| shadow_margin(t)).unwrap_or(0.0);
     let (x0, inner_w) = (m + PAD, POPUP_W - 2.0 * PAD);
     let mut y = m + PAD;
     let v = spec.view;
     let now = spec.now;
-    let draw = |f: &dyn Fn(&Painter, &Theme)| {
-        if let (Some(p), Some(t)) = (p, t) {
-            f(p, t)
+    let draw = |f: &dyn Fn(&Painter, &Theme, &Logos)| {
+        if let Some((p, t, l)) = ctx {
+            f(p, t, l)
         }
     };
 
-    // Header: provider · plan, status chip, pin glyph.
-    let title = match v.observation() {
-        Some(o) => format!("{} · {}", v.provider.name(), model::plan_text(o)),
-        None => v.provider.name().to_string(),
-    };
+    // Header: mark, provider · plan, pin glyph, status chip.
+    let title = v.provider.name().to_string();
+    let plan = v.observation().map(model::plan_text).unwrap_or_default();
     let chip = model::chip_text(v, now);
     let fresh = model::freshness(v, now);
-    draw(&|p, t| {
-        let chip_w = 14.0 + chip.chars().count() as f32 * 6.4;
+    draw(&|p, t, logos| {
+        let chip_w = 16.0 + chip.chars().count() as f32 * 6.4;
         let cx = x0 + inner_w - chip_w;
         let (bg, fg) = match fresh {
-            Freshness::Live => (alpha(t.fill, 0.14), t.fill),
+            Freshness::Live => (
+                alpha(provider_color(v.provider), 0.16),
+                provider_color(v.provider),
+            ),
             Freshness::Stale => (alpha(t.warn, 0.16), t.warn),
             _ => (alpha(t.text, 0.08), t.muted()),
         };
-        p.round_rect(cx, y + 1.0, chip_w, 20.0, 10.0, bg);
+        p.fill_round(rect(cx, y + 1.0, chip_w, 20.0), 10.0, bg);
         p.text(
             &chip,
-            12.0,
-            DWRITE_FONT_WEIGHT_SEMI_BOLD,
-            cx,
-            y + 1.0,
-            chip_w,
-            20.0,
-            DWRITE_TEXT_ALIGNMENT_CENTER,
-            fg,
-            true,
+            rect(cx, y + 1.0, chip_w, 20.0),
+            &TextStyle::new(12.0, fg).semibold().center().tabular(),
         );
-        let mut title_w = inner_w - chip_w - 8.0;
+        let mut tx = x0;
+        if let Some(doc) = logo_for(logos, v.provider, t) {
+            p.svg(doc, x0, y + 3.0, 16.0);
+            tx += 24.0;
+        }
+        let mut title_w = x0 + inner_w - chip_w - 8.0 - tx;
         if spec.pinned {
-            p.icon('\u{E840}', 12.0, cx - 22.0, y + 2.0, 18.0, 18.0, t.fill);
+            p.icon(
+                '\u{E840}',
+                12.0,
+                rect(cx - 22.0, y + 2.0, 18.0, 18.0),
+                provider_color(v.provider),
+            );
             title_w -= 22.0;
         }
-        p.text(
+        let name_w = p.text_w(
             &title,
-            16.0,
-            DWRITE_FONT_WEIGHT_SEMI_BOLD,
-            x0,
-            y,
-            title_w,
-            22.0,
-            DWRITE_TEXT_ALIGNMENT_LEADING,
-            t.text,
-            false,
+            rect(tx, y, title_w, 22.0),
+            &TextStyle::new(16.0, t.text).semibold(),
         );
+        let plan_x = tx + name_w + 8.0;
+        let plan_w = tx + title_w - plan_x;
+        if !plan.is_empty() && plan_w > 24.0 {
+            p.text(
+                &plan,
+                rect(plan_x, y + 1.0, plan_w, 22.0),
+                &TextStyle::new(13.0, t.muted()),
+            );
+        }
     });
     y += 22.0;
     let sub = model::subtitle(v, now);
-    draw(&|p, t| {
+    draw(&|p, t, _| {
         p.text(
             &sub,
-            13.0,
-            DWRITE_FONT_WEIGHT_NORMAL,
-            x0,
-            y,
-            inner_w,
-            18.0,
-            DWRITE_TEXT_ALIGNMENT_LEADING,
-            t.muted(),
-            true,
+            rect(x0, y, inner_w, 18.0),
+            &TextStyle::new(13.0, t.muted()).tabular(),
         )
     });
     y += 18.0;
 
-    match &v.feed {
-        Feed::Ready(o) => {
-            let rows = model::rows(o, now);
-            if rows.is_empty() {
-                y += 12.0;
-                draw(&|p, t| {
-                    p.text(
-                        "Limit unavailable",
-                        14.0,
-                        DWRITE_FONT_WEIGHT_NORMAL,
-                        x0,
-                        y,
-                        inner_w,
-                        20.0,
-                        DWRITE_TEXT_ALIGNMENT_LEADING,
-                        t.text,
-                        false,
-                    )
-                });
-                y += 20.0;
-            }
-            for r in rows {
-                y += 20.0;
-                draw(&|p, t| {
-                    p.text(
-                        &r.label,
-                        14.0,
-                        DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                        x0,
-                        y,
-                        inner_w * 0.45,
-                        20.0,
-                        DWRITE_TEXT_ALIGNMENT_LEADING,
-                        t.text,
-                        false,
+    if let Feed::Ready(o) = &v.feed {
+        let rows = model::rows(o, now);
+        if rows.is_empty() {
+            y += 12.0;
+            draw(&|p, t, _| {
+                p.text(
+                    "Limit unavailable",
+                    rect(x0, y, inner_w, 20.0),
+                    &TextStyle::new(14.0, t.text),
+                )
+            });
+            y += 20.0;
+        }
+        for r in rows {
+            y += 20.0;
+            draw(&|p, t, _| {
+                p.text(
+                    &r.label,
+                    rect(x0, y, inner_w * 0.45, 20.0),
+                    &TextStyle::new(14.0, t.text).semibold(),
+                );
+                p.text(
+                    &r.value,
+                    rect(x0 + inner_w * 0.3, y, inner_w * 0.7, 20.0),
+                    &TextStyle::new(14.0, t.text).right().tabular(),
+                );
+            });
+            y += 28.0;
+            draw(&|p, t, _| {
+                p.fill_round(rect(x0, y, inner_w, 6.0), 3.0, t.track());
+                let remaining = (1.0 - r.used / 100.0) as f32;
+                let fw = (inner_w * (r.used as f32 / 100.0)).clamp(0.0, inner_w);
+                if fw > 0.5 {
+                    let c = level_color(
+                        t,
+                        v.provider,
+                        remaining,
+                        r.awaiting || fresh == Freshness::Stale,
                     );
+                    p.fill_round(rect(x0, y, fw.max(6.0), 6.0), 3.0, c);
+                }
+                if let Some(e) = r.elapsed {
+                    // Two-tone elapsed tick extending above and below the bar.
+                    let tx = x0 + inner_w * (e as f32 / 100.0);
+                    p.fill_round(rect(tx - 2.0, y - 5.0, 4.0, 16.0), 2.0, t.surface);
+                    p.fill_round(rect(tx - 1.0, y - 4.0, 2.0, 14.0), 1.0, t.text);
+                }
+            });
+            y += 14.0;
+            draw(&|p, t, _| {
+                p.text(
+                    &r.line1,
+                    rect(x0, y, inner_w, 18.0),
+                    &TextStyle::new(13.0, t.muted()).tabular(),
+                )
+            });
+            y += 18.0;
+            if !r.line2.is_empty() {
+                draw(&|p, t, _| {
                     p.text(
-                        &r.value,
-                        14.0,
-                        DWRITE_FONT_WEIGHT_NORMAL,
-                        x0 + inner_w * 0.3,
-                        y,
-                        inner_w * 0.7,
-                        20.0,
-                        DWRITE_TEXT_ALIGNMENT_TRAILING,
-                        t.text,
-                        true,
-                    );
-                });
-                y += 20.0 + 8.0;
-                draw(&|p, t| {
-                    p.round_rect(x0, y, inner_w, 6.0, 3.0, t.track());
-                    let fw = (inner_w * (r.used as f32 / 100.0)).clamp(0.0, inner_w);
-                    if fw > 0.5 {
-                        let c = if r.awaiting || fresh == Freshness::Stale {
-                            alpha(t.text, 0.42)
-                        } else {
-                            t.fill
-                        };
-                        p.round_rect(x0, y, fw.max(6.0), 6.0, 3.0, c);
-                    }
-                    if let Some(e) = r.elapsed {
-                        // Two-tone elapsed tick extending above and below the bar.
-                        let tx = x0 + inner_w * (e as f32 / 100.0);
-                        p.round_rect(tx - 2.0, y - 5.0, 4.0, 16.0, 2.0, t.surface);
-                        p.round_rect(tx - 1.0, y - 4.0, 2.0, 14.0, 1.0, t.text);
-                    }
-                });
-                y += 6.0 + 8.0;
-                draw(&|p, t| {
-                    p.text(
-                        &r.line1,
-                        13.0,
-                        DWRITE_FONT_WEIGHT_NORMAL,
-                        x0,
-                        y,
-                        inner_w,
-                        18.0,
-                        DWRITE_TEXT_ALIGNMENT_LEADING,
-                        t.muted(),
-                        true,
+                        &r.line2,
+                        rect(x0, y, inner_w, 18.0),
+                        &TextStyle::new(13.0, t.muted()).tabular(),
                     )
                 });
                 y += 18.0;
-                if !r.line2.is_empty() {
-                    draw(&|p, t| {
-                        p.text(
-                            &r.line2,
-                            13.0,
-                            DWRITE_FONT_WEIGHT_NORMAL,
-                            x0,
-                            y,
-                            inner_w,
-                            18.0,
-                            DWRITE_TEXT_ALIGNMENT_LEADING,
-                            t.muted(),
-                            true,
-                        )
-                    });
-                    y += 18.0;
-                }
             }
         }
-        Feed::Loading | Feed::Unavailable(_) => {}
     }
 
     // Footer: source, caveat, interaction hint.
@@ -691,19 +755,9 @@ fn layout(p: Option<&Painter>, t: Option<&Theme>, spec: &PopupSpec) -> f32 {
         if last {
             y += 6.0;
         }
-        draw(&|p, t| {
-            p.text(
-                l,
-                12.0,
-                DWRITE_FONT_WEIGHT_NORMAL,
-                x0,
-                y,
-                inner_w,
-                16.0,
-                DWRITE_TEXT_ALIGNMENT_LEADING,
-                if last { t.muted() } else { alpha(t.text, 0.62) },
-                false,
-            )
+        draw(&|p, t, _| {
+            let c = if last { t.muted() } else { alpha(t.text, 0.62) };
+            p.text(l, rect(x0, y, inner_w, 16.0), &TextStyle::new(12.0, c));
         });
         y += 16.0;
     }

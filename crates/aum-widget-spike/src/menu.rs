@@ -1,0 +1,300 @@
+//! Custom context menu (owner request: modern, themed, not the Windows default).
+//! Model, layout, hit testing and drawing; the window lives in main.rs.
+
+use crate::paint::{
+    Painter, Rect, TextStyle, Theme, ThemeKind, alpha, draw_panel, rect, shadow_margin,
+};
+
+pub const MENU_W: f32 = 272.0;
+const PAD: f32 = 6.0;
+const ITEM_H: f32 = 36.0;
+const SEG_H: f32 = 44.0;
+const SEP_H: f32 = 9.0;
+const NOTE_H: f32 = 24.0;
+const LABEL_H: f32 = 26.0;
+const RADIUS: f32 = 12.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    RefreshCodex,
+    Simulate,
+    Theme(ThemeKind),
+    ToggleMotion,
+    Quit,
+}
+
+#[derive(Clone, Debug)]
+pub enum Row {
+    Item {
+        icon: char,
+        label: String,
+        action: Action,
+        enabled: bool,
+        toggle: Option<bool>,
+        danger: bool,
+    },
+    Segmented {
+        options: Vec<(String, Action, bool)>,
+    },
+    Label(String),
+    Note(String),
+    Separator,
+}
+
+/// A hit or hover target: row index and, for segmented rows, the segment.
+pub type Target = (usize, Option<usize>);
+
+fn row_h(r: &Row) -> f32 {
+    match r {
+        Row::Item { .. } => ITEM_H,
+        Row::Segmented { .. } => SEG_H,
+        Row::Label(_) => LABEL_H,
+        Row::Note(_) => NOTE_H,
+        Row::Separator => SEP_H,
+    }
+}
+
+/// Panel height in DIPs, excluding shadow margins.
+pub fn height(rows: &[Row]) -> f32 {
+    2.0 * PAD + rows.iter().map(row_h).sum::<f32>()
+}
+
+fn row_rects(rows: &[Row], m: f32) -> Vec<Rect> {
+    let mut y = m + PAD;
+    rows.iter()
+        .map(|r| {
+            let h = row_h(r);
+            let out = rect(m + PAD, y, MENU_W - 2.0 * PAD, h);
+            y += h;
+            out
+        })
+        .collect()
+}
+
+fn segment_rects(r: Rect, n: usize) -> Vec<Rect> {
+    let inner = rect(r.x + 8.0, r.y + 6.0, r.w - 16.0, r.h - 12.0);
+    let w = (inner.w - 4.0) / n as f32;
+    (0..n)
+        .map(|i| {
+            rect(
+                inner.x + 2.0 + i as f32 * w,
+                inner.y + 2.0,
+                w,
+                inner.h - 4.0,
+            )
+        })
+        .collect()
+}
+
+/// Hit test in DIPs relative to the window (including shadow margin `m`).
+pub fn hit(rows: &[Row], m: f32, x: f32, y: f32) -> Option<Target> {
+    for (i, (row, r)) in rows.iter().zip(row_rects(rows, m)).enumerate() {
+        if y < r.y || y >= r.y + r.h || x < r.x || x >= r.x + r.w {
+            continue;
+        }
+        return match row {
+            Row::Item { enabled: true, .. } => Some((i, None)),
+            Row::Segmented { options } => segment_rects(r, options.len())
+                .iter()
+                .position(|s| x >= s.x && x < s.x + s.w)
+                .map(|k| (i, Some(k))),
+            _ => None,
+        };
+    }
+    None
+}
+
+pub fn action(rows: &[Row], t: Target) -> Option<Action> {
+    match (&rows[t.0], t.1) {
+        (
+            Row::Item {
+                action,
+                enabled: true,
+                ..
+            },
+            None,
+        ) => Some(*action),
+        (Row::Segmented { options }, Some(k)) => options.get(k).map(|o| o.1),
+        _ => None,
+    }
+}
+
+/// Keyboard order of actionable targets.
+pub fn targets(rows: &[Row]) -> Vec<Target> {
+    let mut out = Vec::new();
+    for (i, r) in rows.iter().enumerate() {
+        match r {
+            Row::Item { enabled: true, .. } => out.push((i, None)),
+            Row::Segmented { options } => out.extend((0..options.len()).map(|k| (i, Some(k)))),
+            _ => {}
+        }
+    }
+    out
+}
+
+pub fn draw(p: &Painter, t: &Theme, rows: &[Row], hover: Option<Target>, w: f32, h: f32) {
+    let m = shadow_margin(t);
+    draw_panel(p, t, w, h, RADIUS);
+    let hover_bg = alpha(t.text, if t.dark { 0.09 } else { 0.06 });
+    for (i, (row, r)) in rows.iter().zip(row_rects(rows, m)).enumerate() {
+        match row {
+            Row::Item {
+                icon,
+                label,
+                enabled,
+                toggle,
+                danger,
+                ..
+            } => {
+                let hovered = hover == Some((i, None));
+                if hovered {
+                    p.fill_round(rect(r.x, r.y + 1.0, r.w, r.h - 2.0), 7.0, hover_bg);
+                }
+                let fg = if !enabled {
+                    alpha(t.text, 0.40)
+                } else if *danger && hovered {
+                    t.danger
+                } else {
+                    t.text
+                };
+                p.icon(*icon, 14.0, rect(r.x + 8.0, r.y, 22.0, r.h), alpha(fg, 0.9));
+                p.text(
+                    label,
+                    rect(r.x + 38.0, r.y, r.w - 90.0, r.h),
+                    &TextStyle::new(13.5, fg),
+                );
+                if let Some(on) = toggle {
+                    // Pill switch.
+                    let (sw, sh) = (34.0, 18.0);
+                    let sx = r.x + r.w - sw - 10.0;
+                    let sy = r.y + (r.h - sh) / 2.0;
+                    let track = if *on { t.accent } else { alpha(t.text, 0.22) };
+                    p.fill_round(rect(sx, sy, sw, sh), sh / 2.0, track);
+                    let kx = if *on {
+                        sx + sw - sh / 2.0
+                    } else {
+                        sx + sh / 2.0
+                    };
+                    p.circle(
+                        kx,
+                        sy + sh / 2.0,
+                        sh / 2.0 - 3.0,
+                        crate::paint::alpha(t.surface, 1.0),
+                    );
+                }
+            }
+            Row::Segmented { options } => {
+                let inner = rect(r.x + 8.0, r.y + 6.0, r.w - 16.0, r.h - 12.0);
+                p.fill_round(inner, 9.0, alpha(t.text, if t.dark { 0.07 } else { 0.05 }));
+                for (k, (s, (label, _, selected))) in segment_rects(r, options.len())
+                    .iter()
+                    .zip(options)
+                    .enumerate()
+                {
+                    if *selected {
+                        p.fill_round(
+                            *s,
+                            7.0,
+                            if t.dark {
+                                alpha(t.text, 0.16)
+                            } else {
+                                t.surface
+                            },
+                        );
+                        if !t.dark {
+                            p.edge_round(*s, 7.0, alpha(t.text, 0.10), 1.0);
+                        }
+                    } else if hover == Some((i, Some(k))) {
+                        p.fill_round(*s, 7.0, hover_bg);
+                    }
+                    let st =
+                        TextStyle::new(12.5, if *selected { t.text } else { t.muted() }).center();
+                    let st = if *selected { st.semibold() } else { st };
+                    p.text(label, *s, &st);
+                }
+            }
+            Row::Label(s) => {
+                p.text(
+                    s,
+                    rect(r.x + 10.0, r.y + 4.0, r.w - 20.0, r.h - 4.0),
+                    &TextStyle::new(11.5, alpha(t.text, 0.55)).semibold(),
+                );
+            }
+            Row::Note(s) => {
+                p.text(
+                    s,
+                    rect(r.x + 10.0, r.y, r.w - 20.0, r.h),
+                    &TextStyle::new(11.5, alpha(t.text, 0.55)).tabular(),
+                );
+            }
+            Row::Separator => {
+                p.fill_round(
+                    rect(r.x + 6.0, r.y + r.h / 2.0 - 0.5, r.w - 12.0, 1.0),
+                    0.5,
+                    alpha(t.text, 0.10),
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample() -> Vec<Row> {
+        vec![
+            Row::Item {
+                icon: 'a',
+                label: "Refresh".into(),
+                action: Action::RefreshCodex,
+                enabled: true,
+                toggle: None,
+                danger: false,
+            },
+            Row::Separator,
+            Row::Segmented {
+                options: vec![
+                    ("Light".into(), Action::Theme(ThemeKind::Light), false),
+                    ("Dark".into(), Action::Theme(ThemeKind::Dark), true),
+                    ("Glass".into(), Action::Theme(ThemeKind::Glass), false),
+                ],
+            },
+            Row::Item {
+                icon: 'b',
+                label: "Disabled".into(),
+                action: Action::Quit,
+                enabled: false,
+                toggle: None,
+                danger: false,
+            },
+        ]
+    }
+
+    #[test]
+    fn hit_testing_and_targets() {
+        let rows = sample();
+        let m = 0.0;
+        // First item.
+        assert_eq!(hit(&rows, m, 40.0, PAD + 10.0), Some((0, None)));
+        // Separator is inert.
+        assert_eq!(hit(&rows, m, 40.0, PAD + ITEM_H + 4.0), None);
+        // Segmented row: rightmost segment.
+        let seg_y = PAD + ITEM_H + SEP_H + SEG_H / 2.0;
+        assert_eq!(hit(&rows, m, MENU_W - 30.0, seg_y), Some((2, Some(2))));
+        assert_eq!(
+            action(&rows, (2, Some(0))),
+            Some(Action::Theme(ThemeKind::Light))
+        );
+        // Disabled item cannot be hit or targeted.
+        assert_eq!(
+            hit(&rows, m, 40.0, PAD + ITEM_H + SEP_H + SEG_H + 10.0),
+            None
+        );
+        assert_eq!(
+            targets(&rows),
+            vec![(0, None), (2, Some(0)), (2, Some(1)), (2, Some(2))]
+        );
+        assert!((height(&rows) - (2.0 * PAD + 2.0 * ITEM_H + SEP_H + SEG_H)).abs() < 1e-3);
+    }
+}
