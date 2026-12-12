@@ -1,6 +1,6 @@
 # Current status
 
-2026-12-12 · **The plan is approved.**
+2026-12-12 · **Handed to Astra** (Claude near usage limit). **The plan is approved.**
 
 - **I-001** is in review on feat/I-001-qualification ([results](reviews/2026-12-12-I-001-results.md)).
 - **I-004 UI spike** is in progress on feat/I-004-ui-spike, cut from I-001 ([interim](reviews/2026-12-12-I-004-spike-interim.md)):

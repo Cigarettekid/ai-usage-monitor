@@ -1,24 +1,64 @@
 # Latest handover
 
-2026-12-12 · Claude · I-004 spike started in parallel (owner request) → owner interaction pass.
+2026-12-12 · Claude → Astra (the owner moved coding to Astra because Claude is near its usage limit).
 
-**Branches** (no remote, no merge):
-- feat/I-001-qualification: I-001 code, records and the owner guide PDF.
-- feat/I-004-ui-spike: cut from feat/I-001-qualification; the spike lives in crates/aum-widget-spike.
+**Branch:** feat/I-004-ui-spike, at d3b56cd plus this handover commit. It was cut from feat/I-001-qualification (7e51bc1..b4fe8bd, cdd50c3, 9bec451).
+- Not merged, no remote, no push. dev is at fb8bf2f, main at b2fa913.
 
-**How to run the spike:** `target\release\aum-widget-spike.exe`.
-- Default is live data; add `--demo` for sample data and `--theme light|dark|glass` for a theme.
-- Right-click a ring for the menu and Quit.
-- Review aids: `--open N --pin` opens details at startup; `--bench FILE` times popup draws; `--gpu` uses the hardware renderer.
+**Working tree:** clean except `assets/icons/` (untracked, added by the owner: `providers/claude-color.svg`, `providers/openai-color.svg`).
+- Not committed: their use needs the owner's trademark/rights decision.
+- The owner may want these instead of the marks the spike loads at runtime from the installed extensions (`crates/aum-widget-spike/src/logo.rs`). Ask before committing or using them.
 
-**Next for I-004:**
-- AccessKit with Narrator.
-- Keyboard focus mode.
-- Mixed-DPI test.
-- Owner verdicts on glass, default position and inner-ring legibility (see the interim review).
-- Then the feasibility record for Astra.
+## State by task
+- **I-001 (REVIEW):**
+  - Domain model, Claude cache / status-line / Codex app-server readers, directory watcher, `aum-qualify` CLI.
+  - 41 tests; see the [results](reviews/2026-12-12-I-001-results.md).
+  - Owner guide: docs/guides/I-001-owner-test-guide.pdf.
+  - Merge into dev awaits owner approval.
+- **I-000b:**
+  - Only `/usage` refreshes the Claude cache. Both refreshes on 2026-12-12 (20:15:08 and 21:16:30 UTC) were owner-typed.
+  - Ordinary use for 80+ minutes did not refresh it.
+  - The watcher ran 21:19 to about 21:50 UTC with no further refresh. It is now stopped; restart it with `target\release\aum-qualify.exe watch-claude`.
+  - Codex 5 h `resetsAt` is stable, so the window is fixed.
+  - Still pending: the reset crossings (Claude 22:20, Codex 23:17:47 UTC) and the remaining steps.
+- **I-004 spike (IN_PROGRESS), `crates/aum-widget-spike`:**
+  - Owner UI directions are recorded at the top of [DECISIONS.md](../DECISIONS.md) and in the [interim review](reviews/2026-12-12-I-004-spike-interim.md).
+  - Done:
+    - rings show remaining in Claude orange (#D97757) and OpenAI green (#10A37F), red below 10%;
+    - logos in the center;
+    - hover grows the ring ×1.10 and sweeps the arcs;
+    - Apple-like zoom-and-fade popup;
+    - custom dark menu;
+    - WARP renderer by default (idle about 14 MB private, about 0% CPU).
+  - Run: `target\release\aum-widget-spike.exe`.
+    - Add `--demo` for sample data, `--theme light|dark|glass` for a theme.
+    - Review aids: `--open N --pin`, `--menu`, `--bench FILE`.
+    - Hardware renderer: `--gpu`.
+  - Open owner questions:
+    1. Should the popup bars show remaining (they currently show used)?
+    2. Logo rights.
+    3. Motion speed feel.
+    4. Default position (it covers the caption buttons of maximized windows).
+    5. Inner-ring legibility.
+    6. Glass verdict (no blur seen on a never-activated window).
+  - Not done: AccessKit/Narrator, keyboard focus mode, mixed-DPI test, tray, single instance, device-loss recovery.
+- **Next after the spike:** the I-004 feasibility record, then Astra's UI_DESIGN revision for the owner directions. The owner then wants to revisit the Claude refresh logic.
+  - Recommended: keep the usage endpoint off (Q9).
+  - Rejected by Claude: automating `/usage` in a hidden CLI (terms, cost, rate limit).
+  - Offered: a "reading is old" reminder, and an Anthropic feature request (Q11).
 
-**Still open elsewhere:**
-- The owner's post-reset I-001 test.
-- The I-000b checks.
-- Approval to merge I-001 into dev.
+## Verify on resume
+```
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace          # 50 tests: 15 domain, 26 providers, 9 spike
+cargo build --release -p aum-qualify -p aum-widget-spike
+```
+
+**Tooling:** Rust 1.100.1 MSVC from winget (`~/.cargo/bin`).
+
+**Rules still in force:**
+- Never open `~/.claude/.credentials.json` or `~/.codex/auth*`.
+- No onWatch (GPL) code.
+- No model requests for polling.
+- Screenshots: capture only the widget region, never the full screen.
