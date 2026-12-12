@@ -16,4 +16,4 @@ Start from the session records. Owner decisions supersede earlier briefs. Canoni
 - [Implementation roadmap](../IMPLEMENTATION_PLAN.md) / [Acceptance and test plan](../ACCEPTANCE_CRITERIA.md)
 - [Review template](../.github/pull_request_template.md) / [Change history](../CHANGELOG.md)
 - [Planning self-review](../project/reviews/2026-12-12-P-004.md) / [Claude milestone briefing](../project/handoffs/2026-12-12-P-004.md)
-- [Claude independent review P-004a](../project/reviews/2026-12-12-P-004a-claude-review.md) / [I-000 evidence report](../project/reviews/2026-12-12-I-000-evidence.md) / [P-006 Astra handoff](../project/handoffs/2026-12-12-P-006.md)
+- [Claude independent review P-004a](../project/reviews/2026-12-12-P-004a-claude-review.md) / [I-000 evidence report](../project/reviews/2026-12-12-I-000-evidence.md) / [P-006 Astra handoff](../project/handoffs/2026-12-12-P-006.md) / [OAuth usage endpoint assessment](../project/reviews/2026-12-12-oauth-usage-endpoint.md)

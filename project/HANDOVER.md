@@ -10,6 +10,7 @@
   - `claude auth status` exposes undocumented subscriptionType and planTier.
 - **State restored:** ~/.claude/settings.json restored byte-for-byte (hash verified). Probes and logs stay in a temporary scratch directory outside the repository and are not committed.
 - **Tests:** documentation only. git diff --check run before each commit. Probe commands are described in the I-000 report.
-- **Owner decisions needed:** Q7 (adopt the unofficial Claude client cache as the primary source), optional Q8 retest, then revision-specific P-005 approval after Astra reviews P-006. Merging into dev needs separate approval.
+- **OAuth endpoint:** the owner asked to reconsider `api/oauth/usage`. The [assessment](reviews/2026-12-12-oauth-usage-endpoint.md) recommends against it (no authorization path; token refresh and 429 risks to the official client; not independent when the client is closed). Architecture unchanged. Q9 is open.
+- **Owner decisions needed:** Q9, Q7 (adopt the unofficial Claude client cache as the primary source), optional Q8 retest, then revision-specific P-005 approval after Astra reviews P-006. Merging into dev needs separate approval.
 - **Astra next:** review the [P-006 handoff](handoffs/2026-12-12-P-006.md) and fold in the I-000 items (Claude cache path if Q7 is approved, Codex discovery and Authenticode check, explicit outbound allowlist, peak-gate definition). Record any disagreements for the owner.
 - **Stop before implementation.** I-001 onward stays blocked.
