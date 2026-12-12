@@ -1,6 +1,6 @@
 # Document index
 
-Bootstrap documents currently live at repository root; paths below are relative to this file. Astra may reorganize with links updated atomically.
+Start from the session records. Owner decisions supersede earlier briefs. Canonical specifications remain at the repository root.
 
 - [Shared agent instructions](../AGENTS.md) / [Claude entry point](../CLAUDE.md)
 - [Current status](../project/STATUS.md) / [Task ledger](../project/TASKS.md) / [Latest handover](../project/HANDOVER.md)
@@ -10,3 +10,5 @@ Bootstrap documents currently live at repository root; paths below are relative 
 - [Astra planning prompt](../ASTRA_PLANNING_PROMPT.md) / [UI reference](../assets/claude_usage_reference.png)
 
 - [Provider evidence and qualification gate](../PROVIDER_CAPABILITIES.md)
+- [Architecture](../ARCHITECTURE.md) / [UI design](../UI_DESIGN.md)
+- [Security and dependencies](../SECURITY.md) / [Performance benchmarks](../PERFORMANCE_BENCHMARKS.md)

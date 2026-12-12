@@ -1,0 +1,73 @@
+# V1.0 architecture for owner review
+
+Astra 6.3 · P-004 · 2026-12-12 · Proposal except for [owner decisions](DECISIONS.md). The [provider evidence](PROVIDER_CAPABILITIES.md) supports a bounded Codex reader and passive Claude input subject to qualification. Both fit a native event-driven process. There is no web server, browser, dashboard, service, model invocation or persistent provider agent in this design.
+
+## Technology decision
+
+| Candidate | Benefits for this widget | Costs to validate |
+|---|---|---|
+| **Rust, Win32, Direct2D/DirectWrite** | Direct control over window activation, timers, child lifetime and paint. Native controls for settings. Small dependency surface possible. | Unsafe OS boundaries, COM and accessibility work, device loss and DPI handling. Native packaging and signing required. |
+| C# with WPF | Mature Windows controls, accessibility and fast layout iteration. | Managed runtime, deployment choice, transparent-window drawing and idle footprint need measurement. First fallback if native delivery risk dominates. |
+| Tauri with WebView2 | Familiar HTML layout, accessible standard controls, reusable styling. | Browser, renderer and utility processes, runtime servicing, IPC and focus boundaries. Glass and fullscreen still need native integration. Higher measurement risk for a tiny permanent surface. |
+
+Recommend the first candidate for a measured prototype on supported Windows 11 x64 builds. Broader build and architecture coverage needs a test matrix. No performance ranking is proven. Abandon complexity that fails accessibility, cold-start or resource gates. Compare the same two-provider workload before switching stacks. [Direct2D overview](https://learn.microsoft.com/en-us/windows/win32/direct2d/direct2d-overview), [Rust for Windows](https://github.com/microsoft/windows-rs), [WebView2 processes](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/process-model) and [UI Automation providers](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-providersoverview) reviewed 2026-12-12.
+
+## Runtime boundaries
+
+One interactive, standard-user instance per logon session. Duplicate launches signal the existing settings window. Start hidden until visibility and fullscreen state are known. Propose reversible per-user [Windows logon registration](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys) with a quoted trusted path. Respect OS disablement. Start without an IDE. No connected providers opens setup on deliberate launch. A proposed tray control remains available with zero icons.
+
+    trusted Codex CLI ⇄ bounded stdio reader       optional Claude status-line receiver
+                  ↓                                           ↓ local IPC
+             adapter events → validation and binding → single state owner
+                                                        ├─ immutable view → native UI
+    OS signals and user actions → scheduler ────────────┤
+                                                        └─ local writer → alert decisions
+
+- UI thread owns windows, tray, accessibility and device resources. Paint invalidated regions on changes only. Recreate resources after device loss. Use a cheap solid fallback during faults.
+- Coordinator serializes state transitions, deduplicates requests and schedules the next due event. Background work never waits on the UI. Bounded queues coalesce paints and redundant reads. Overflow invalidates continuity and requires resynchronization before alerts.
+- At most one read per provider, one heavy helper at a time. Bounded worker I/O, cancellation and shutdown deadlines. Cancel owned work on disconnect, user switch or exit. Increment a connection generation and reject late replies. Release helper, pipe, tray and device handles. No catch-up loop.
+- One local writer applies observations and alert keys transactionally. Dispatch notifications only after durable reservation. On storage failure continue live display with an explicit warning and suppress unrecordable alerts. See [storage and security](SECURITY.md).
+
+## Adapter contract and normalized records
+
+| Contract | Inputs and outputs |
+|---|---|
+| Describe | Stable provider ID, adapter/schema version, supported auth, pull or passive, possible scopes and optional features. Capabilities are refined per connection. |
+| Connect / disconnect | User-selected trusted client and profile → opaque binding, generation and plan evidence or actionable state. No login tokens in the contract. Disconnect invalidates the generation without erasing prior history. |
+| Read / receive | Reason, generation, deadline and cancellation → snapshot, partial update, unchanged, retry-after, auth required, unsupported, malformed, transient failure or cancelled. Passive adapters never turn refresh into network work. |
+| Snapshot | Provider, binding, generation, source and version, request sequence, received UTC, optional source observation UTC, last verified success, completeness and per-field evidence. Keep local monotonic deadlines separate. |
+| Plan evidence | Optional tier label, detected/manual/unknown, source, validity and verification time. Preserve unknown future labels safely. Manual selection never grants capability. |
+| Limit | Bucket ID, slot, model or pool, kind, duration, window semantics (fixed/rolling/dynamic/unknown), optional start/end UTC, provider window ID, used percent or verified remaining percent, optional credit quantity and unit. Scope (account/seat/workspace/local/unknown), freshness and provenance travel with each value. |
+
+Provider adapters never draw, bill, alert or write history. Future Gemini and DeepSeek adapters would implement these contracts and supply evidence and fixtures before activation. No placeholder integrations in V1.0.
+
+### Reconciliation and time
+
+1. Validate finite numbers and bounds, units, schema, binding and generation before merging. Convert verified remaining percent to 100 minus remaining. Reject contradictory fields, impossible times and unsolicited account changes. Keep the unaffected provider usable.
+2. Key by provider, verified binding, bucket, slot and model. Keep provider cycle ID if reliable, otherwise a proven fixed-cycle boundary. Neither a label nor the order of entries identifies a cycle. A shifted rolling reset is insufficient. Apply a complete snapshot atomically. Missing fields become unavailable. A partial event affects named keys only and cannot refresh other windows.
+3. Reject late sequence numbers and older trusted observations. Quarantine conflicts without reliable ordering. Identical snapshots from a successful new authoritative read may advance freshness, with no history duplicate. Replayed passive data cannot advance verification. Treat a decrease within a cycle as a possible correction, never automatic proof of reset.
+4. At or past reset expire the value and request one eligible recheck. Show awaiting confirmation. Never synthesize zero. Store UTC instants, localize at display including zone, recompute on resume, clock jump and zone change. After sleep invalidate elapsed deadlines and reassess freshness before notifying.
+5. With trusted fixed boundaries, elapsed percent = clamp(100 × (now − start) / (end − start), 0, 100). Require end > start. Derive start from end minus duration only for a verified fixed cycle. For rolling or uncertain periods show available reset and omit elapsed and pace. A plan or binding transition cancels old comparisons.
+
+## Scheduling proposal
+
+| State | Codex eligible read interval | Claude |
+|---|---|---|
+| Recent interaction or verified change within 10 min | 2 min | Listen only |
+| Idle, including manually hidden | 10 min | Listen only |
+| Low Resource Mode or fullscreen | 20 min | Listen only, no extra timer |
+| Manual or resume | One coalesced request if due under limits | Recheck listener state only |
+
+These are initial local budgets, not provider rate guarantees. Floor between starts is 60 s normally and 5 min in reduced mode, including manual attempts. Normal scheduled reads honor the full interval. Add up to 10% positive jitter. Cap at 30 starts per rolling hour normally and 6 in reduced mode. A transition into reduced mode honors prior starts. Set an initial 10 s total deadline. On transient failure retry no sooner than the larger of the floor and 1, 2, 4, 8, 16, then 30 min with jitter. Honor any longer provider delay. Pause on auth, denial, persistent schema mismatch or unsupported client until intervention. Offline waits for a connectivity signal. No bypass on hover, reconnect spam or reset.
+
+Mark stale immediately on failed verification, expiry or ambiguous binding. Otherwise expire pull freshness after twice the interval used at success plus 30 s. Never extend an existing deadline by entering a slower mode. A passive observation with provable observation time and identity may be current for at most 5 min. Otherwise label it unverified with receipt age only. Unknown observation age cannot be repaired by a local receipt timestamp.
+
+## Notification rules proposed for review
+
+- Only compare consecutive fresh, verified observations with stable identity, scope and comparable semantics. Seed silently after initial connection, setting changes, source gaps or reconnection. No pace or quota alert without stable cycle identity.
+- Default quota crossings at 75, 90 and 100% consumed, editable and deduplicated in (0,100]. A jump emits the highest crossed threshold once and marks lower crossings handled. Corrections cannot re-arm the same threshold.
+- Pace requires a trusted elapsed marker, at least 10% elapsed and consumption at least 20 percentage points ahead on two verified samples at least 2 min apart. Send at most once per cycle. This is a linear comparison, never a prediction.
+- Reset requires fresh provider confirmation of the next cycle after a known boundary or an explicit reset event. A previously verified adjacent cycle may be used for reset confirmation through one scheduled refresh plus jitter after expiry, unless interrupted by sleep, errors or identity change. Suppress repeat resets for 10 min per bucket. Never notify on a timer alone.
+- Persist idempotency keys by binding, bucket, cycle, rule and threshold. If several fire together, group by provider, prioritize reset then quota then pace. Suppressed events are consumed silently. No backlog on fullscreen exit. Recheck suppression immediately before showing. Prefer dismissible local nonactivating notices with minimal text and a keyboard-readable equivalent.
+
+See [UI design](UI_DESIGN.md), [benchmark protocol](PERFORMANCE_BENCHMARKS.md) and [acceptance cases](ACCEPTANCE_CRITERIA.md) for observable behavior.
