@@ -11,6 +11,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod claude_refresh;
 mod gfx;
 mod localtime;
 mod logo;
@@ -69,6 +70,10 @@ const T_DISMISS: usize = 2;
 const T_HIDE_DONE: usize = 3;
 const T_MINUTE: usize = 5;
 const T_EXPIRY: usize = 6;
+const T_CLAUDE: usize = 7;
+const WM_CLAUDE_OK: u32 = WM_APP + 3;
+const WM_CLAUDE_FAILED: u32 = WM_APP + 4;
+const WM_CLAUDE_UNCHANGED: u32 = WM_APP + 5;
 
 // Motion (owner direction: smooth, Apple-like; fast start, gentle settle).
 const OPEN_ZOOM: Duration = Duration::from_millis(380);
@@ -170,6 +175,8 @@ struct App {
     live: bool,
     mailbox: Mailbox,
     codex_busy: Arc<AtomicBool>,
+    claude_busy: bool,
+    claude_note: &'static str,
     pump_running: Arc<AtomicBool>,
     frame_pending: Arc<AtomicBool>,
     started: Instant,
@@ -219,6 +226,7 @@ fn main() {
     }
     if !demo {
         start_live_feeds();
+        with_app(App::refresh_claude);
     }
     if let Some(path) = arg("--bench") {
         let report = with_app(bench).unwrap_or_default();
@@ -549,6 +557,8 @@ fn create_app(
         live,
         mailbox: Arc::new(Mutex::new(Vec::new())),
         codex_busy: Arc::new(AtomicBool::new(false)),
+        claude_busy: false,
+        claude_note: "Claude · /usage every 5 min",
         pump_running: Arc::new(AtomicBool::new(false)),
         frame_pending: Arc::new(AtomicBool::new(false)),
         started: Instant::now(),
@@ -647,6 +657,47 @@ fn refresh_codex(hwnd: isize, mailbox: Mailbox, busy: Arc<AtomicBool>) {
 // ---------------- app behavior ----------------
 
 impl App {
+    fn refresh_claude(&mut self) {
+        if !self.live || self.claude_busy {
+            return;
+        }
+        self.claude_busy = true;
+        self.claude_note = "Checking Claude Code /usage…";
+        if self.menu.visible {
+            self.menu.rows = self.menu_rows();
+            self.render_menu();
+        }
+        // SAFETY: a manual refresh resets the one timer on our stack window.
+        unsafe {
+            SetTimer(
+                Some(self.ring_hwnd),
+                T_CLAUDE,
+                claude_refresh::INTERVAL_MS,
+                None,
+            );
+        }
+        let hwnd = self.ring_hwnd.0 as isize;
+        let mailbox = self.mailbox.clone();
+        let previous = self.providers[0].observation().and_then(|o| o.observed_at);
+        std::thread::spawn(move || {
+            let success = claude_refresh::run().unwrap_or(false);
+            let feed = model::read_claude(SystemClock::new().now_utc());
+            let mut result = WM_CLAUDE_FAILED;
+            if let Feed::Ready(ref observation) = feed {
+                if success {
+                    result = if observation.observed_at > previous {
+                        WM_CLAUDE_OK
+                    } else {
+                        WM_CLAUDE_UNCHANGED
+                    };
+                }
+                mailbox.lock().unwrap().push((0, feed));
+                post(hwnd, WM_APP_DATA);
+            }
+            post(hwnd, result);
+        });
+    }
+
     fn now(&self) -> UtcMillis {
         self.clock.now_utc()
     }
@@ -783,6 +834,13 @@ impl App {
 
     /// New data: arcs sweep in (owner: animate on refresh); snap when motion is off.
     fn accept(&mut self, i: usize, feed: Feed) {
+        if let (Feed::Ready(old), Feed::Ready(new)) = (&self.providers[i].feed, &feed)
+            && i == 0
+            && old.account_ref == new.account_ref
+            && old.observed_at >= new.observed_at
+        {
+            return;
+        }
         self.providers[i].feed = feed;
         self.sweep_in(i);
         self.render_rings();
@@ -1283,7 +1341,20 @@ impl App {
                 toggle: None,
                 danger: false,
             });
-            rows.push(Row::Note("Claude updates when you open /usage".into()));
+            rows.push(Row::Item {
+                icon: '\u{E72C}',
+                label: if self.claude_busy {
+                    "Refreshing Claude…"
+                } else {
+                    "Refresh Claude"
+                }
+                .into(),
+                action: Action::RefreshClaude,
+                enabled: !self.claude_busy,
+                toggle: None,
+                danger: false,
+            });
+            rows.push(Row::Note(self.claude_note.into()));
         } else {
             rows.push(Row::Item {
                 icon: '\u{E72C}',
@@ -1460,6 +1531,7 @@ impl App {
                     let _ = DestroyWindow(self.ring_hwnd);
                 }
             }
+            Action::RefreshClaude => self.refresh_claude(),
             Action::RefreshCodex => {
                 refresh_codex(
                     self.ring_hwnd.0 as isize,
@@ -1659,6 +1731,7 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
         }
         WM_TIMER => {
             with_app(|a| match wp.0 {
+                T_CLAUDE => a.refresh_claude(),
                 T_DISMISS => {
                     a.cancel_grace();
                     a.on_grace_expired();
@@ -1679,6 +1752,20 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                     a.schedule_expiry();
                 }
                 _ => {}
+            });
+        }
+        WM_CLAUDE_OK | WM_CLAUDE_FAILED | WM_CLAUDE_UNCHANGED => {
+            with_app(|a| {
+                a.claude_busy = false;
+                a.claude_note = match msg {
+                    WM_CLAUDE_OK => "Claude updated · every 5 min",
+                    WM_CLAUDE_UNCHANGED => "No newer Claude data · every 5 min",
+                    _ => "Claude check failed · retry in 5 min",
+                };
+                if a.menu.visible {
+                    a.menu.rows = a.menu_rows();
+                    a.render_menu();
+                }
             });
         }
         WM_APP_DATA => {
@@ -1893,6 +1980,21 @@ mod interaction_tests {
         .unwrap();
         let (ring, popup) = with_app(|a| {
             a.reduce_motion_user = true;
+            a.perform(Action::RefreshClaude);
+            assert!(!a.claude_busy);
+            a.live = true;
+            a.claude_busy = true;
+            a.perform(Action::RefreshClaude);
+            assert!(!a.menu_rows().iter().any(|r| matches!(
+                r,
+                Row::Item {
+                    action: Action::RefreshClaude,
+                    enabled: true,
+                    ..
+                }
+            )));
+            a.live = false;
+            a.claude_busy = false;
             for n in SIZES {
                 a.perform(Action::Size(n));
                 let s = a.dpi() / 96.0;

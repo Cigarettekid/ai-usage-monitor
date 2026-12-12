@@ -1,5 +1,9 @@
 # Owner decisions
 
+## 2026-12-12 · Claude refresh in the local preview
+
+Owner requested background Claude Code `/usage` every five minutes and on Refresh Claude. Use the installed client's built-in command. This supersedes passive-only scheduling for the preview. The cache remains the data source. Q9 remains unchanged. No direct endpoint access or credential handling.
+
 ## 2026-12-12 · I-004 interaction update, superseding Q15
 
 Hover animates the selected provider’s remaining-quota rings only. Left-click opens details. Pin and Unpin belong inside the panel. Preserve the right-click menu and add widget sizing. Astra takes over coding from Claude on the existing spike.

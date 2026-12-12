@@ -7,6 +7,7 @@ Windows widget for Codex and Claude Code. The current build is a native preview.
 Double-click **AI Usage Monitor.exe** in the project folder. Look at the top right. If an earlier preview is running, right-click it and choose **Quit AI Usage Monitor** first.
 
 - Hover to replay the two remaining-quota arcs. Click a ring to see details. Choose **Pin** inside the panel to keep it open or **Unpin** to restore automatic dismissal.
+- Live mode runs Claude Code’s built-in `/usage` at startup and every five minutes. Right-click → **Refresh Claude** for an immediate check that restarts the timer. Requires the signed-in Claude Code Windows x64 VS Code extension. Claude may reuse a recent reading. The age shown comes from its cache.
 - Drag either ring to move the stack. Right-click → **Widget size** changes both rings. Live mode remembers the size in `%LOCALAPPDATA%\AI Usage Monitor\ring-size.txt`.
 - For sample data, run `& '.\AI Usage Monitor.exe' --demo` in PowerShell. Demo size changes are temporary.
 

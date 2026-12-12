@@ -16,6 +16,7 @@ const RADIUS: f32 = 12.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
+    RefreshClaude,
     RefreshCodex,
     Simulate,
     Theme(ThemeKind),

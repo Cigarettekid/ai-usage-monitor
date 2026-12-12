@@ -1,5 +1,13 @@
 # Latest handover
 
+## 2026-12-12 · Astra · I-004 Claude refresh
+
+Branch feat/I-004-ui-spike, previous checkpoint cc8cfb0. Owner requested scheduled and manual /usage in the preview. Added claude_refresh.rs and updated main, menu and model. The [launch guide](../README.md) covers the updated root executable. An older running copy was preserved under target/AI Usage Monitor-aa292fe.exe. The owner’s untracked assets/icons/ remain untouched. No merge or push.
+
+Claude Code 2.1.346 returned session and weekly percentages with zero reported model output and cost in the print-mode probe. The Rust command advanced fetchedAtMs on a network-enabled test at 61 s age. A repeat at 8 s did not. Retain the actual age. No continuous five-minute soak or live mouse test yet. Next verify a scheduled cycle in ordinary use and remaining I-004 items below.
+
+Passed cargo fmt --all --check, cargo clippy --workspace --all-targets --offline -- -D warnings, cargo test --locked --offline --workspace (52 tests), cargo test --offline -p aum-widget-spike -- --ignored (2 Windows checks including live /usage), and the locked offline x64 release build. Root executable hash matched the build.
+
 ## 2026-12-12 · Astra · I-004 preview update
 
 Branch feat/I-004-ui-spike, code aa292fe. [Launch guide](../README.md) and [interaction update](../DECISIONS.md). The project-root AI Usage Monitor.exe is the updated local release build. The older target/release binary was locked by a running instance and was left alone. Owner icons remain untracked and untouched. No merges or pushes.
