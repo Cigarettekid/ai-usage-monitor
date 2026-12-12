@@ -1,15 +1,7 @@
 # Latest handover
 
-2026-12-12 · Claude Opus · P-007 revision 2 → Astra review → owner final approval. Branch docs/p-007-provider-refresh (from docs/p-006-plan-revision). Local dev and main at b2fa913. No remote. Check git status and log on resume.
+2026-12-12 · Astra · P-006/P-007 review complete → P-005 owner decision. Branch docs/p-007-provider-refresh. Last verified plan e59a127, clean before the review records. No remote or merge.
 
-- **Owner decisions recorded:** Q7 (client cache primary), Q9 (endpoint disabled; no endpoint or authentication code, including test builds), Q10 (approved with six revisions, all applied), Q11 (Anthropic contact optional, non-blocking).
-- **Revision 2:**
-  - Reusable resilience components, one instance per source.
-  - The budget derives from the configured interval, so the 1- and 3-minute options are consistent. Configured and effective intervals are both shown.
-  - The C2 cache watcher is event-driven (parent-folder change notifications, filtered on `fetchedAtMs`). The Claude interval setting is hidden in V1.0.
-  - Codex keeps its own instances.
-  - New A21 and I-005a, revised A18, new I-000b.
-- **Cache observation:** `fetchedAtMs` stayed at 18:43:34 UTC from session start through 20:09 UTC despite heavy use, while the file itself was rewritten often. Freshness labels must expect stale data. I-000b will test the refresh triggers.
-- **The owner asked for a working endpoint test client.** Declined: it would require reading the Claude login token and calling the private endpoint as a third-party app. Q9 also keeps the endpoint disabled.
-- **Next:** Astra reviews the [P-007 handoff](handoffs/2026-12-12-P-007.md) and the P-006 handoff. The owner schedules I-000b steps. Then final approval (P-005).
-- **Tests:** documentation only. git diff --check run before commit. No merge, push or production code.
+- [Final review](reviews/2026-12-12-P-007-astra.md) covers both handoffs and [I-000](reviews/2026-12-12-I-000-evidence.md). Updated review and session records only. [Owner decisions](../DECISIONS.md) unchanged.
+- git diff --check dev..HEAD passed. No new runtime tests. Claude cache age remains the main limitation. I-000b can characterize refresh triggers during ordinary use.
+- Next is owner approval of the plan and separate authorization to integrate into dev. I-001 and the parallel I-004 spike follow the approved workflow. No production work yet.

@@ -29,7 +29,7 @@ Rounds 1–3 and Q15 are settled. [Owner decisions](DECISIONS.md) also cover pas
 
 ## Resolved or conditional
 
-- Q7, Q9, Q10 (with revisions) and Q11 resolved 2026-12-12. See [decisions](DECISIONS.md). P-007 revision 2 awaits Astra review and final approval.
+- Q7, Q9, Q10 (with revisions) and Q11 resolved 2026-12-12. See [decisions](DECISIONS.md). P-007 revision 2 [reviewed by Astra](project/reviews/2026-12-12-P-007-astra.md), awaiting owner approval.
 
 - P-004a owner responses (Q1–Q6), 2026-12-12: direction approved with targeted revisions. Trusted Single Account default, evidence-conditional fixed Claude cycles, plan-label precedence, milestones with resource gates throughout, I-000 authorized. See [decisions](DECISIONS.md).
 
