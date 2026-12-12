@@ -6,6 +6,13 @@
 *.key
 CLAUDE.local.md
 .claude/settings.local.json
+.claude/projects/
+.codex/
+.aws/
+auth.json
+.credentials.json
+*.pfx
+*.p12
 # Runtime / telemetry (never commit personal usage data)
 /logs/
 /data/
@@ -16,13 +23,27 @@ CLAUDE.local.md
 *.db-shm
 *.sqlite
 *.sqlite3
+*.sqlite*-wal
+*.sqlite*-shm
+*.sqlite*-journal
+*.db-journal
+*.jsonl
+*.etl
+*.dmp
+/traces/
+/artifacts/
 # Common generated output; planner should refine for selected stack
 /node_modules/
 /dist/
 /build/
-/target/
-/bin/
-/obj/
+target/
+bin/
+obj/
+.vs/
+*.user
+*.pdb
+*.exe
+*.dll
 __pycache__/
 .venv/
 # OS files

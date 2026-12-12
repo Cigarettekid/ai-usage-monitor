@@ -1,14 +1,8 @@
 # Latest handover
 
-- Date: 2026-12-12; agent: requirements assistant.
-- Phase / task: pre-planning; next P-001.
-- Branch / commit: not available; owner workspace Git not inspected.
-- Completed: requirements rounds 1–3, widget-first scope, shared agent/Git/handover requirements added in v0.6.
-- In progress: none.
-- Changed files: v0.6 adds CLAUDE.md, PROJECT_WORKFLOW.md, GIT_WORKFLOW.md, docs index, project status/task/handover records, README, CHANGELOG, ignore rules, PR template; updates AGENTS, planning prompt, decisions and requirements.
-- Decisions: see DECISIONS.md. Q15 remains deferred. Branch strategy is a proposal pending confirmation; local Git initialization is requested.
-- Tests: no product implementation or tests yet.
-- Blockers: provider feasibility and owner plan approval; Git identity/remote details unknown.
-- Uncommitted changes: unknown in owner's workspace; inspect before any edits.
-- Next: read entry instructions; inspect repo; initialize local Git only if safe; create documentation baseline; begin provider research and Q15 discussion.
-- References: docs/INDEX.md, ASTRA_PLANNING_PROMPT.md, OPEN_QUESTIONS.md.
+2026-12-12 · Astra 6.3 · P-001 → P-002/P-003 · docs/p-001-v1-planning. Last verified baseline b2fa913 on main, clean before branch creation. No remote.
+
+- Preserved 21 original files. Inspected identity, ignore coverage, staged summary and reference image. git diff --cached --check passed. No product tests.
+- Checkpoint edits cover .gitignore, CLAUDE.md, GIT_WORKFLOW.md and project records. Only intended documentation changes present at preparation. Verify status and history on resume.
+- Provider discovery underway. Owner discussion requested for Q15 and P09, no choice assumed. See [questions](../OPEN_QUESTIONS.md) and [prompt](../ASTRA_PLANNING_PROMPT.md).
+- Next document provider limitations then prepare P-004. Owner plan approval required before implementation.
