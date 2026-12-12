@@ -24,6 +24,9 @@ Rounds 1–3 and Q15 are settled. [Owner decisions](DECISIONS.md) also cover pas
 | P13 | Codex helper mode: spawn per read or resident only while active, chosen by measurement | After I-000/I-004 |
 | P14 | Claude Trusted-mode recency window for alerts, proposed 120 s | P-006 review |
 | P15 | Optional once-per-minute GPU utilization sample to help Auto mode detect training | P-006 review |
+| Q7 | **Owner decision.** Use the official client's local usage cache (`cachedUsageUtilization` in `~/.claude.json`, unofficial, read-only) as the primary Claude source, because the status line does not run in the VS Code panel. See the [I-000 report](project/reviews/2026-12-12-I-000-evidence.md). | Before P-005 |
+| Q8 | Optional: retest the status line in a fresh VS Code panel conversation | Owner's choice |
+| P16 | Codex discovery from versioned VS Code extension folders with an Authenticode check; helper peak gate on private memory, with total working set reported | P-006 review |
 
 ## Resolved or conditional
 

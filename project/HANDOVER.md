@@ -1,11 +1,15 @@
 # Latest handover
 
-2026-12-12 · Claude Opus · P-004a independent review → owner discussion (P-005). Branch docs/p-001-v1-planning. Reviewed plan commit d3848ba (clean). Local dev and main at b2fa913. No remote. Check git status and log on resume.
+2026-12-12 · Claude Opus · P-006 draft and I-000 → Astra review and owner decisions. Branch docs/p-006-plan-revision, created from docs/p-001-v1-planning at a11d1c0. Last plan checkpoint 846ffcf. Local dev and main at b2fa913. No remote. Check git status and log on resume.
 
-- **Completed:** [P-004a review](reviews/2026-12-12-P-004a-claude-review.md). Read all planning documents and the dev..HEAD diff. Verified provider claims against official Claude Code, Anthropic support and Codex app-server documentation fetched 2026-12-12. No client execution, credential access, prototypes, dependency installs or measurements.
-- **Recommendation:** not ready for production implementation; approve the plan with amendments, then run a one-day owner-assisted evidence spike (proposed I-000) and a parallel UI spike (I-004) before I-001.
-- **Top findings:** (B1) the Claude status line is a terminal feature; the VS Code panel does not render it and may not run it, and Desktop/claude.ai never feed it. (B2) Under current rules Claude is display-only permanently: no identity or observation time in the status-line JSON. (B3) Anthropic's support article documents fixed 5-hour and weekly cycles, conflicting with the status-line page's "rolling" wording; derived elapsed markers are likely possible. Also Codex launcher/shim trust, schema stability, DirectComposition + AccessKit, glass on non-activating windows, toast notifications and a proportionate benchmark protocol.
-- **Changed files:** new review record; P-004a row in [ledger](TASKS.md) set to REVIEW; [status](STATUS.md); this handover; [index](../docs/INDEX.md); [changelog](../CHANGELOG.md). Architecture, requirements and decisions unchanged.
-- **Tests:** none applicable (documentation only). git diff --check run on the review commit.
-- **Owner decisions needed:** the six questions in review section 9, then explicit revision-specific P-005 approval. If amendments are accepted, Astra revises the affected sections and adds I-000 to the ledger.
-- **Stop before implementation.** No I-000/I-001 work, merge or push is authorized.
+- **Completed:** owner responses Q1–Q6 recorded in [decisions](../DECISIONS.md). Targeted P-006 revisions drafted across provider, architecture, roadmap, benchmarks, acceptance, UI, security, open questions and ledger. Each section is marked "P-006 revision · Claude draft for Astra review". I-000 evidence check run and [reported](reviews/2026-12-12-I-000-evidence.md).
+- **I-000 key results:**
+  - Codex app-server read works from the VS Code–bundled codex.exe 0.177.3 (Plus, 300/10080-minute windows, about 0.8 s, peak working set 114 MB, commit 27 MB, no MCP or plugin processes).
+  - The Claude status line was not invoked in the VS Code panel.
+  - The official client's `cachedUsageUtilization` in ~/.claude.json carries observation time, account identity and fixed weekly cycle data. It is undocumented and slow to refresh.
+  - `claude auth status` exposes undocumented subscriptionType and planTier.
+- **State restored:** ~/.claude/settings.json restored byte-for-byte (hash verified). Probes and logs stay in a temporary scratch directory outside the repository and are not committed.
+- **Tests:** documentation only. git diff --check run before each commit. Probe commands are described in the I-000 report.
+- **Owner decisions needed:** Q7 (adopt the unofficial Claude client cache as the primary source), optional Q8 retest, then revision-specific P-005 approval after Astra reviews P-006. Merging into dev needs separate approval.
+- **Astra next:** review the [P-006 handoff](handoffs/2026-12-12-P-006.md) and fold in the I-000 items (Claude cache path if Q7 is approved, Codex discovery and Authenticode check, explicit outbound allowlist, peak-gate definition). Record any disagreements for the owner.
+- **Stop before implementation.** I-001 onward stays blocked.

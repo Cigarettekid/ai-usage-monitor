@@ -10,7 +10,7 @@ Status is tracked here. See [scope by task](../IMPLEMENTATION_PLAN.md) and [acce
 | P-004 | Design, smooth motion and roadmap | Astra | P-002, P-003 | REVIEW | [Plan package](../docs/INDEX.md) and acceptance coverage |
 | P-004a | [Independent pre-implementation review](../docs/CLAUDE_REVIEW.md) | Claude | P-004 draft | DONE | [Findings](reviews/2026-12-12-P-004a-claude-review.md); owner responses in [decisions](../DECISIONS.md) |
 | P-006 | Targeted plan revision from P-004a | Claude draft, Astra review | P-004a | REVIEW | Branch docs/p-006-plan-revision; [Astra handoff](handoffs/2026-12-12-P-006.md) |
-| I-000 | Owner-assisted evidence check | Claude | Owner Q6 authorization | IN_PROGRESS | Six checks in [roadmap](../IMPLEMENTATION_PLAN.md); report in reviews/ |
+| I-000 | Owner-assisted evidence check | Claude | Owner Q6 authorization | REVIEW | [Evidence report](reviews/2026-12-12-I-000-evidence.md); owner Q7 (Claude cache source) open |
 | P-005 | Owner plan approval | Owner | P-006, I-000 | BLOCKED | Direction approved 2026-12-12. Final revision-specific approval after reviewing the revised plan and I-000 results |
 | I-001 | Qualification setup from observed shapes | Claude | P-005, I-000, reviewed dev | BLOCKED | A02–A07, A14 fixtures |
 | I-002 | Codex qualification | Claude | I-001 | BLOCKED | F1–F4 Codex |
