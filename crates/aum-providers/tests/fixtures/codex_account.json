@@ -1,0 +1,9 @@
+{
+  "id": 2,
+  "result": {
+    "account": { "type": "chatgpt", "email": "CANARY@example.invalid", "planType": "plus", "workspaceName": "CANARY workspace" },
+    "requiresOpenaiAuth": true,
+    "userId": "user-synthetic-1",
+    "workspaceRouting": { "chatgptAccountId": "acct-synthetic-1", "backendOrigin": "https://example.invalid", "accountRoutingOverride": "NO_CONSTRAINT" }
+  }
+}

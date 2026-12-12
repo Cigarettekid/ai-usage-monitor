@@ -1,0 +1,9 @@
+{
+  "cachedUsageUtilization": {
+    "fetchedAtMs": 1797106508000,
+    "utilization": {
+      "five_hour": { "utilization_precise": 112.5, "resets_at": "2026-12-12T22:20:00Z" },
+      "seven_day": { "utilization_precise": 20.0, "resets_at": "next tuesday" }
+    }
+  }
+}

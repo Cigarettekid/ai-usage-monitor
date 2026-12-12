@@ -1,0 +1,11 @@
+[package]
+name = "aum-domain"
+description = "Pure quota, time and observation types for AI Usage Monitor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

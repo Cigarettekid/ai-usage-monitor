@@ -1,0 +1,20 @@
+{
+  "numStartups": 42,
+  "oauthAccount": { "emailAddress": "CANARY-not-a-real@example.invalid", "organizationName": "CANARY org" },
+  "projects": { "C:/CANARY/project": { "history": [ { "display": "CANARY prompt text" } ] } },
+  "cachedUsageUtilization": {
+    "fetchedAtMs": 1797106508000,
+    "accountUuid": "00000000-0000-4000-8000-000000000001",
+    "utilization": {
+      "five_hour": { "utilization": 57, "utilization_precise": 56.9, "resets_at": "2026-12-12T22:20:00.168197+00:00", "limit_dollars": null, "locked_reason": null },
+      "seven_day": { "utilization": 25, "utilization_precise": 25.3, "resets_at": "2026-12-15T05:00:00.168217+00:00" },
+      "seven_day_opus": null,
+      "tangelo": null,
+      "extra_usage": { "is_enabled": false, "monthly_limit": null },
+      "limits": [ { "kind": "session", "percent": 57, "resets_at": "2026-12-12T22:20:00.168197+00:00", "is_active": true } ],
+      "meter": { "show_from": 70, "warning": 75, "critical": 90 },
+      "seven_day_breakdown": { "as_of": "x", "window_started_at": "2026-12-08T05:00:00.168217+00:00", "rows": [] }
+    }
+  },
+  "skillUsage": {}
+}

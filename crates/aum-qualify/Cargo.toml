@@ -1,0 +1,15 @@
+[package]
+name = "aum-qualify"
+description = "Qualification diagnostics (I-001..I-003, I-000b). Not the product."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+aum-domain = { path = "../aum-domain" }
+aum-providers = { path = "../aum-providers" }
+
+[lints]
+workspace = true
