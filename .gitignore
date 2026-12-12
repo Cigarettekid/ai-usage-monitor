@@ -1,0 +1,30 @@
+# Local secrets and settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+CLAUDE.local.md
+.claude/settings.local.json
+# Runtime / telemetry (never commit personal usage data)
+/logs/
+/data/
+/runtime/
+*.log
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+# Common generated output; planner should refine for selected stack
+/node_modules/
+/dist/
+/build/
+/target/
+/bin/
+/obj/
+__pycache__/
+.venv/
+# OS files
+Thumbs.db
+.DS_Store
