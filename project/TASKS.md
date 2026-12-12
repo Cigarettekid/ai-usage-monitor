@@ -11,10 +11,10 @@ Status is tracked here. See [scope by task](../IMPLEMENTATION_PLAN.md) and [acce
 | P-004a | [Independent pre-implementation review](../docs/CLAUDE_REVIEW.md) | Claude | P-004 draft | DONE | [Findings](reviews/2026-12-12-P-004a-claude-review.md); owner responses in [decisions](../DECISIONS.md) |
 | P-006 | Targeted plan revision from P-004a | Claude draft, Astra review | P-004a | DONE | Branch docs/p-006-plan-revision; [Astra handoff](handoffs/2026-12-12-P-006.md) |
 | P-007 | Per-provider refresh, revision 2 | Claude draft, Astra review | P-006, owner Q10 | DONE | Branch docs/p-007-provider-refresh; [Astra handoff](handoffs/2026-12-12-P-007.md) |
-| I-000b | Claude client-cache behavior | Claude + owner | Q6, Q10.3 | IN_PROGRESS | Step 3 confirmed 2026-12-12: opening /usage refreshed the cache (fetch 18:43:34 → 20:15:08 UTC, 5 h 22.1 → 56.9%). Reset crossing pending (22:20 UTC) |
+| I-000b | Claude client-cache behavior | Claude + owner | Q6, Q10.3 | IN_PROGRESS | Step 3 confirmed 2026-12-12: opening /usage refreshed the cache (fetch 18:43:34 → 20:15:08 UTC, 5 h 22.1 → 56.9%). Codex 5 h resetsAt stable (fixed window). Reset crossing pending (Claude 22:20, Codex 23:17:47 UTC) |
 | I-000 | Owner-assisted evidence check | Claude | Owner Q6 authorization | DONE | [Evidence report](reviews/2026-12-12-I-000-evidence.md); Q7 resolved |
 | P-005 | Owner plan approval | Owner | P-006, P-007, I-000 | DONE | Approved revision ee28029 ([decisions](../DECISIONS.md)) |
-| I-001 | Qualification setup from observed shapes | Claude | P-005, I-000, reviewed dev | IN_PROGRESS | A02–A07, A14 fixtures |
+| I-001 | Qualification setup from observed shapes | Claude | P-005, I-000, reviewed dev | REVIEW | 7e51bc1 on feat/I-001-qualification; 41 tests, clippy clean; [results](reviews/2026-12-12-I-001-results.md) |
 | I-002 | Codex qualification | Claude | I-001 | BLOCKED | F1–F4 Codex |
 | I-003 | Claude qualification | Claude | I-001 | BLOCKED | F1–F4 Claude |
 | I-004 | Native UI spike and viability review | Claude/Astra | P-005, I-000; parallel with I-001–I-003 | BLOCKED | F5, glass, AccessKit, motion, idle memory; recorded feasibility outcome |

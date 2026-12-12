@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased — I-001 qualification setup (2026-12-12)
+- Add the Rust workspace: domain model, read-only Claude cache, status-line and Codex app-server readers, a directory watcher, and the `aum-qualify` evidence CLI. 41 tests. No credentials read; OAuth endpoint not implemented.
+
 ## Unreleased — planning review (2026-12-12)
 - Revise P-007 per owner Q7/Q9/Q10/Q11: client cache primary, endpoint disabled, reusable resilience components, configured versus effective interval, event-driven file monitoring, I-000b cache investigation.
 - Propose P-007 per-provider collection and refresh (Claude usage endpoint gated off, 429 design, Codex event-first) and record a source-level onWatch review.
