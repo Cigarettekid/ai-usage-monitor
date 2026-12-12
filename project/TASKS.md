@@ -8,22 +8,26 @@ Status is tracked here. See [scope by task](../IMPLEMENTATION_PLAN.md) and [acce
 | P-002 | Provider research | Astra | P-001 | DONE | [Capability matrix](../PROVIDER_CAPABILITIES.md), live checks pending |
 | P-003 | Q15 discussion | Astra/owner | P-001 | DONE | [Owner resolutions](../DECISIONS.md) in ccd5627 |
 | P-004 | Design, smooth motion and roadmap | Astra | P-002, P-003 | REVIEW | [Plan package](../docs/INDEX.md) and acceptance coverage |
-| P-004a | [Independent pre-implementation review](../docs/CLAUDE_REVIEW.md) | Claude | P-004 draft | REVIEW | [Findings](reviews/2026-12-12-P-004a-claude-review.md) delivered; awaiting owner discussion |
-| P-005 | Owner plan review | Owner | P-004, P-004a | BLOCKED | Discuss findings, then obtain explicit revision-specific approval |
-| I-001 | Synthetic qualification setup | Claude | P-005, reviewed dev | BLOCKED | A02–A07, A14 fixtures |
+| P-004a | [Independent pre-implementation review](../docs/CLAUDE_REVIEW.md) | Claude | P-004 draft | DONE | [Findings](reviews/2026-12-12-P-004a-claude-review.md); owner responses in [decisions](../DECISIONS.md) |
+| P-006 | Targeted plan revision from P-004a | Claude draft, Astra review | P-004a | REVIEW | Branch docs/p-006-plan-revision; [Astra handoff](handoffs/2026-12-12-P-006.md) |
+| I-000 | Owner-assisted evidence check | Claude | Owner Q6 authorization | IN_PROGRESS | Six checks in [roadmap](../IMPLEMENTATION_PLAN.md); report in reviews/ |
+| P-005 | Owner plan approval | Owner | P-006, I-000 | BLOCKED | Direction approved 2026-12-12. Final revision-specific approval after reviewing the revised plan and I-000 results |
+| I-001 | Qualification setup from observed shapes | Claude | P-005, I-000, reviewed dev | BLOCKED | A02–A07, A14 fixtures |
 | I-002 | Codex qualification | Claude | I-001 | BLOCKED | F1–F4 Codex |
 | I-003 | Claude qualification | Claude | I-001 | BLOCKED | F1–F4 Claude |
-| I-004 | Native viability and review | Claude/Astra | I-002, I-003 | BLOCKED | F5 and recorded feasibility outcome |
+| I-004 | Native UI spike and viability review | Claude/Astra | P-005, I-000; parallel with I-001–I-003 | BLOCKED | F5, glass, AccessKit, motion, idle memory; recorded feasibility outcome |
 | I-005 | Domain | Claude | I-004 passed | BLOCKED | A02–A06 |
 | I-006 | Coordinator | Claude | I-005 | BLOCKED | A06–A07 |
 | I-007 | Storage | Claude | I-005 | BLOCKED | A06, A13–A14 |
 | I-008 | Codex integration | Claude | I-006, I-007 | BLOCKED | A02, A05–A07, A14 |
 | I-009 | Claude integration | Claude | I-006, I-007 | BLOCKED | A03, A06–A07, A14 |
 | I-010 | Windows lifecycle | Claude | I-006, I-007 | BLOCKED | A01, A13 |
-| I-011 | Accessible widget and motion | Claude | I-010 | BLOCKED | A04, A08–A09, A12, A12a |
+| I-011 | Accessible widget and motion | Claude | I-010 | BLOCKED | A04, A08–A09, A12, A12a, A17 |
 | I-012 | Fullscreen and power | Claude | I-010, I-011 | BLOCKED | A05, A07, A10 |
 | I-013 | Alerts | Claude | I-007, I-012 | BLOCKED | A05–A06, A10–A11 |
 | I-014 | End-to-end validation | Claude/Astra | I-008, I-009, I-013 | BLOCKED | A01–A15 including A12a |
 | I-015 | Package and release review | Claude/Astra/owner | I-014, P07 distribution choice | BLOCKED | A16 and release approval |
+
+Milestones: M1 covers I-005–I-011 core paths and quota alerts. M2 covers glass, full motion, pace and expected-reset alerts, and Low Resource modes. M3 covers I-014–I-015. The per-milestone resource check applies to every merge to dev.
 
 Use TODO / IN_PROGRESS / BLOCKED / REVIEW / DONE. No implementation task starts from a proposal alone.

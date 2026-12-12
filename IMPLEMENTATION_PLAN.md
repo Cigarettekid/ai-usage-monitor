@@ -2,6 +2,29 @@
 
 P-004 · Draft for owner review · 2026-12-12. **Stop before I-001 until explicit plan approval is recorded.** The accepted Q15, P02 and P09 decisions do not authorize coding. The [ledger](project/TASKS.md) is authoritative for status. This document defines task scope.
 
+> **P-006 revision · Claude draft for Astra review · 2026-12-12.** Adds I-000, the M1–M3 milestones and per-milestone resource gates (owner Q5). It moves the UI spike earlier and derives fixtures from observed shapes. Production remains blocked until the revised plan and I-000 results are approved.
+
+## I-000 · Evidence check (owner-authorized 2026-12-12, Q6)
+
+Disposable probes kept outside `src/` and outside the repository. Uses the owner's installed clients and ordinary activity only. No credential reads, no prompts sent for testing, no extra quota use and no conversation content. Record key names, value types, timings and resets_at stability. Never record identity values, paths or transcripts. Restore every changed setting byte-for-byte.
+
+1. **Claude status line in the VS Code panel:** does a configured status-line command run, and does `rate_limits` arrive? Record receipt counts and key presence per surface.
+2. **Claude cycle semantics:** is resets_at stable within a window, and does it equal first activity + 5 h?
+3. **Claude plan and identity metadata:** key names of `claude auth status` output from the official client, with values withheld except authMethod.
+4. **Codex entry points:** installed launcher and binary types, version, and offline `app-server generate-json-schema` field names for account and rate-limit messages.
+5. **Codex read:** one authorized `account/read` (refreshToken false) plus `account/rateLimits/read`. Record field names, window durations, process tree, duration and peak memory. No threads or turns.
+6. **Receiver cost:** invocation frequency and latency of the probe during ordinary use.
+
+Report in `project/reviews/` with commands, environment versions, results, limitations and the feasibility implications. The owner and Astra review it together with the revised plan.
+
+## Milestones
+
+| Milestone | Content | Resource gate (always on, owner Q5) |
+|---|---|---|
+| **M1 · Daily driver** | Codex and Claude rings, popup with age, reset and scope, auto-start, fullscreen hide, quota alerts, Light and Dark themes, minimal settings, Trusted and Strict modes, single-account history segments. | Idle summed working set, idle CPU, wakeups per minute, zero paints while hidden, and helper peak measured on every merge to dev with a short scripted check. A regression blocks the merge. |
+| **M2 · Polish** | Glass, full motion set, keyboard and UI Automation completeness, pace and expected-reset alerts, Low Resource modes, history deletion UI, size and spacing. | The same check, plus motion frame pacing and return to idle. |
+| **M3 · Hardening** | Soak, full benchmark protocol, packaging, upgrade and uninstall, release review. | The full [benchmark protocol](PERFORMANCE_BENCHMARKS.md). |
+
 ## Approval and feasibility gates
 
 **First, P-004a.** Claude independently [reviews the plan](docs/CLAUDE_REVIEW.md) and presents findings to the owner. Stop for discussion before P-005, even if the recommendation is to proceed.
@@ -17,10 +40,11 @@ IDs map to [acceptance tests](ACCEPTANCE_CRITERIA.md). Each row has a separate r
 
 | ID | Deliverable and exit evidence | Tests |
 |---|---|---|
-| I-001 | Qualification harness with fake transport, deterministic clocks, synthetic valid, partial, duplicate, conflicting and malicious input. Confirm Windows toolchain and dependency review. | A02–A07, A14 fixture baseline |
+| I-000 | Owner-assisted evidence check, described above. Disposable, outside the repository. | Evidence report, B1/B3 resolution |
+| I-001 | Qualification harness built from shapes observed in I-000 and the generated Codex schema, with fake transport, deterministic clocks, synthetic valid, partial, duplicate, conflicting and malicious input. Confirm Windows toolchain and dependency review. | A02–A07, A14 fixture baseline |
 | I-002 | Codex read-only qualification report. Check login type, plan, buckets, context identity, stale/reset handling, helper lifetime, network and parity. | F1–F4, A02, A06, A14 |
 | I-003 | Passive Claude qualification report. Test absent and repeated windows, existing status configuration, session isolation, spoofing and age limits. | F1–F4, A03, A06, A14 |
-| I-004 | Disposable native window, popup motion, DPI/keyboard/accessibility and memory probe. Measure both helpers and cold versus quiescent costs. Record feasibility decision. | F5, A09, A12, A12a, A15 early measurements |
+| I-004 | Disposable native window spike, runnable in parallel with I-001: DirectComposition reveal, glass on a non-activating window, AccessKit with Narrator, popup motion, DPI and idle memory. Measure both helpers and cold versus quiescent costs. Record feasibility decision. | F5, A09, A12, A12a, A15 early measurements |
 | I-005 | Production boundary begins only after feasibility review. Implement pure normalized types, binding generation, deduplication, freshness and reset math. | A02–A06 |
 | I-006 | Cancellable adapter interfaces, scripted fake provider and single coordinator with backoff, rate limits and reduced-mode policy. | A06–A07 |
 | I-007 | Minimal persisted settings, local history, migration, size and error reporting, deletion and alert reservation store. | A06, A13–A14 |

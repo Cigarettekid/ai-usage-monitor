@@ -1,5 +1,17 @@
 # Owner decisions
 
+## 2026-12-12 · responses to Claude's P-004a review
+
+The owner agrees with the [P-004a review](project/reviews/2026-12-12-P-004a-claude-review.md) and approves its proposed direction, subject to targeted revisions of the plan. This is not final P-005 approval. **Production implementation stays blocked until the revised plan and the I-000 evidence results are reviewed and approved.**
+
+- **Q1 · Environment.** The owner uses Claude Code mainly through the **VS Code panel**. Whether the status-line feed reaches that environment is the first I-000 check.
+- **Q2 · Claude trust.** **Trusted Single Account Mode is the default.** Strict Mode is an optional setting that keeps Claude display-only. Communicate verification limits clearly. Never mix history across accounts: an account change, or an ambiguity about one, starts a new binding and history segment. This refines the 2026-12-12 P02 decision for the default mode.
+- **Q3 · Claude cycles.** Approved, conditional on evidence. If I-000 shows Claude's usage windows are fixed, show the elapsed-time marker and send *expected* reset notifications. Visibly distinguish expected resets from confirmed resets.
+- **Q4 · Plan label.** Prefer documented plan information. Undocumented fields may be used only if read safely without credential access, and must be labeled unofficial. Provide manual plan selection and an Unknown Plan fallback.
+- **Q5 · Sequencing.** Accept the three milestones (M1 daily driver, M2 polish, M3 hardening) and the revised benchmark approach. **Low resource consumption is a fundamental requirement at every milestone**, not only during hardening.
+- **Q6 · I-000 authorized.** Use the owner's installed clients and ordinary activity. Do not read credentials, generate unnecessary AI requests, consume additional quota or collect sensitive conversation content.
+- Coordinate the plan revision with Astra through the shared repository. Claude drafts the targeted revisions, Astra reviews them, and the owner approves.
+
 ## 2026-12-12 · Claude review before implementation
 
 The owner requests Claude Opus's independent validation and engineering opinion before implementation. Complete P-004a and present the findings for discussion before P-005. This request grants no plan approval, merge authorization or permission to start I-001.

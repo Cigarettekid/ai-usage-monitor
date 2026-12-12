@@ -16,10 +16,14 @@ Use decimal MB for memory and traffic. CPU is total user + kernel seconds divide
 | Active reads and interaction | Full tree peak ≤150 MB and rolling 10 s CPU ≤3% of machine. No persistent helper after read. First visible popup frame within 100 ms p95 after dwell, pointer-to-paint ≤33 ms p95 during drag. |
 | Motion quality | At fixed 60 Hz and an available 120 Hz or higher refresh rate, target p95 presented-frame interval ≤1.5 refresh periods during uninterrupted transitions. Flag gaps over two periods. Reach the final state within the designed duration plus two refresh periods from first frame. Zero recurring animation wakes after settling. |
 | Idle disk and network | ≤5 MB physical writes/hour and ≤2 MB attributed traffic/hour in idle test. Separately report reads, write amplification, helper traffic and request count. Zero paid calls, zero independent Claude polls and no idle animation. |
-| Fullscreen and training | No visible widget or notices during confirmed fullscreen. Monitoring continues. No hidden paints. Median paired gaming p99 frame-time increase and training throughput loss each ≤1%. Reduced-mode CPU, memory and GPU pass idle targets during steady workload. |
+| Fullscreen and training | No visible widget or notices during confirmed fullscreen. Monitoring continues. **Revised (P-006):** gate on deterministic proxies: the window is truly hidden (`SW_HIDE`, not zero opacity), zero widget presents and paints, wakeups per minute under a fixed bound in a WPR trace, and helper cost within the reduced-mode cap. Run one confirmatory game and one training run. Report frame-time and throughput deltas as information, because run-to-run noise often exceeds 1%. |
 | Reliability | No orphan process or unbounded queue. After warm-up ≤5 MB private-byte growth over 8 h at comparable quiescent points, stable handle count, no periodic retry storm. Confirm expected historical growth separately. |
 
 The peak ceiling is a hypothesis, especially for Codex startup. If it fails, first identify the contributing process. Lower polling frequency may reduce average cost but cannot fix an excessive peak. Compare supported alternatives or return the integration to review. Never hide cost by excluding a short-lived process.
+
+## Per-milestone resource check (owner Q5)
+
+Low resource use is gated at every milestone, not only in M3. Each merge to dev runs a short scripted check: 10 min warm idle visible, 10 min hidden, one Codex read and one passive burst. Record summed working set, private bytes, CPU, wakeups per minute, paints while hidden and helper peak. Compare with the previous dev baseline. A regression beyond noise, or a breach of the idle gates above, blocks the merge until fixed or until the owner grants an exception. M3 runs the full protocol below.
 
 ## Reproducible procedure
 
@@ -36,7 +40,7 @@ The peak ceiling is a hypothesis, especially for Codex startup. If it fails, fir
 | Active and errors | 30 min normal cadence plus accelerated offline fixtures | Timeout, 429, malformed, missing client, passive bursts, retry and cancellation |
 | Hover, pin, drag and window motion | 10 min, 30 interactions of each type per tested refresh rate | Measure first frame, frame intervals and completion separately. Test rapid reversal, settings windows, notices, arc updates, mixed DPI, device loss, all themes, glass fallback and reduced motion. |
 | Sleep, resume, clock and network | 5 cycles spanning simulated reset with 2 min observation after each | No catch-up burst, expired data cleared, one eligible recheck |
-| Game | 30 min each exclusive and borderless, multiple entry/exit events | Frame-time p50/p95/p99, suppression latency, restore and notification count |
+| Game | One confirmatory 30 min run each for exclusive and borderless, multiple entry/exit events (P-006) | Hidden-state presents, paints and wakeups (gate). Frame-time p50/p95/p99 informational. Suppression latency, restore and notification count. |
 | Training | 30 min steady CPU-bound and GPU-bound local jobs, Auto and Force Low | Throughput, VRAM contention, allocation failures and interaction spikes |
 | Soak and history | 8 h, plus synthetic multi-year store | Leak slope, handles, DB growth, deletion, migration and low-space behavior |
 

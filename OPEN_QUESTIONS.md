@@ -16,7 +16,18 @@ Rounds 1–3 and Q15 are settled. [Owner decisions](DECISIONS.md) also cover pas
 | P11 | Keep canonical root requirements and designs, indexed references, locked dependencies and local Windows checks. | Plan review |
 | P08 | Adjustable dual rings and three themes first. Additional layouts later. | Review with UI |
 
+## Raised by P-004a, proposed in P-006
+
+| ID | Proposal | When |
+|---|---|---|
+| P12 | Windows toasts with a per-user AppUserModelID for notifications | With P07 packaging |
+| P13 | Codex helper mode: spawn per read or resident only while active, chosen by measurement | After I-000/I-004 |
+| P14 | Claude Trusted-mode recency window for alerts, proposed 120 s | P-006 review |
+| P15 | Optional once-per-minute GPU utilization sample to help Auto mode detect training | P-006 review |
+
 ## Resolved or conditional
+
+- P-004a owner responses (Q1–Q6), 2026-12-12: direction approved with targeted revisions. Trusted Single Account default, evidence-conditional fixed Claude cycles, plan-label precedence, milestones with resource gates throughout, I-000 authorized. See [decisions](DECISIONS.md).
 
 - Q15 — owner selected left-click pin/unpin with a secondary menu on 2026-12-12. Design rationale belongs in the UI plan.
 - P02 — passive Claude fallback accepted subject to F1–F5. Auth binding, scope, field stability, exact reset semantics, rate limits and process costs still require evidence. A failed gate returns to review.
