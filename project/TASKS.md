@@ -3,7 +3,7 @@
 | ID | Task | Owner | Depends on | Status | Acceptance |
 |---|---|---|---|---|---|
 | P-001 | Inspect workspace and initialize local Git | Astra | — | DONE | Verified baseline b2fa913, no remote |
-| P-002 | Provider feasibility research | Astra | P-001 | IN_PROGRESS | Dated capability matrix and limitations |
+| P-002 | Provider feasibility research | Astra | P-001 | DONE | [Documented capabilities](../PROVIDER_CAPABILITIES.md), live qualification pending |
 | P-003 | Q15 owner discussion | Astra | P-001 | IN_PROGRESS | Explicit owner decision or documented deferral |
 | P-004 | Architecture, UI, performance and implementation plan | Astra | P-002, P-003 | TODO | Required planning documents and measurable acceptance criteria |
 | P-005 | Owner plan review | Owner | P-004 | TODO | Explicit approval before implementation |

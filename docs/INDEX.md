@@ -9,4 +9,4 @@ Bootstrap documents currently live at repository root; paths below are relative 
 - [Project workflow](../PROJECT_WORKFLOW.md) / [Git workflow](../GIT_WORKFLOW.md)
 - [Astra planning prompt](../ASTRA_PLANNING_PROMPT.md) / [UI reference](../assets/claude_usage_reference.png)
 
-Pending planner deliverables: ARCHITECTURE.md, IMPLEMENTATION_PLAN.md, PROVIDER_CAPABILITIES.md, UI_DESIGN.md, ACCEPTANCE_CRITERIA.md. Add links when created.
+- [Provider evidence and qualification gate](../PROVIDER_CAPABILITIES.md)
