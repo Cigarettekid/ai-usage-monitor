@@ -4,6 +4,8 @@ P-004 · Draft for owner review · 2026-12-12. **Stop before I-001 until explici
 
 ## Approval and feasibility gates
 
+**First, P-004a.** Claude independently [reviews the plan](docs/CLAUDE_REVIEW.md) and presents findings to the owner. Stop for discussion before P-005, even if the recommendation is to proceed.
+
 1. **P-005** — review the proposed stack, target Windows coverage, trust model, cadence, UI defaults, history and [measurement gates](PERFORMANCE_BENCHMARKS.md). Record owner disposition against a specific plan revision in [decisions](DECISIONS.md). Resolve material changes before proceeding. Review the planning branch into dev separately under [Git workflow](GIT_WORKFLOW.md).
 2. **Qualification only** — after approval, Claude starts from reviewed dev and builds isolated disposable test harnesses and fixtures. Verify P02 limitations, privacy and resource feasibility before writing any production adapter or shell. No user-specific configuration changes or live access without appropriate authorization. Use existing normal activity only.
 3. **Production gate** — Astra reviews [F1–F5](PROVIDER_CAPABILITIES.md) evidence including the native baseline. A failed or inconclusive critical path returns to the owner for a revised scope or design. Do not ship static placeholders, change stacks silently or count unsupported account monitoring as working.

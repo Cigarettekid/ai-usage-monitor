@@ -4,6 +4,7 @@ Start from the session records. Owner decisions supersede earlier briefs. Canoni
 
 - [Shared agent instructions](../AGENTS.md) / [Claude entry point](../CLAUDE.md)
 - [Current status](../project/STATUS.md) / [Task ledger](../project/TASKS.md) / [Latest handover](../project/HANDOVER.md)
+- [Claude’s independent planning review · P-004a](CLAUDE_REVIEW.md)
 - [Product requirements](../PRODUCT_REQUIREMENTS.md) / [UI requirements](../UI_UX_REQUIREMENTS.md) / [Performance](../PERFORMANCE_REQUIREMENTS.md)
 - [Decisions](../DECISIONS.md) / [Open questions](../OPEN_QUESTIONS.md)
 - [Project workflow](../PROJECT_WORKFLOW.md) / [Git workflow](../GIT_WORKFLOW.md)

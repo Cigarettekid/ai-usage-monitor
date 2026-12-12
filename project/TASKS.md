@@ -8,7 +8,8 @@ Status is tracked here. See [scope by task](../IMPLEMENTATION_PLAN.md) and [acce
 | P-002 | Provider research | Astra | P-001 | DONE | [Capability matrix](../PROVIDER_CAPABILITIES.md), live checks pending |
 | P-003 | Q15 discussion | Astra/owner | P-001 | DONE | [Owner resolutions](../DECISIONS.md) in ccd5627 |
 | P-004 | Design, smooth motion and roadmap | Astra | P-002, P-003 | REVIEW | [Plan package](../docs/INDEX.md) and acceptance coverage |
-| P-005 | Owner plan review | Owner | P-004 | REVIEW | Explicit revision-specific approval required |
+| P-004a | [Independent pre-implementation review](../docs/CLAUDE_REVIEW.md) | Claude | P-004 draft | TODO | Evidence, prioritized findings and recommendation delivered to owner |
+| P-005 | Owner plan review | Owner | P-004, P-004a | BLOCKED | Discuss findings, then obtain explicit revision-specific approval |
 | I-001 | Synthetic qualification setup | Claude | P-005, reviewed dev | BLOCKED | A02–A07, A14 fixtures |
 | I-002 | Codex qualification | Claude | I-001 | BLOCKED | F1–F4 Codex |
 | I-003 | Claude qualification | Claude | I-001 | BLOCKED | F1–F4 Claude |

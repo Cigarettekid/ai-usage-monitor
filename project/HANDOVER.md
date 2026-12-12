@@ -1,6 +1,8 @@
 # Latest handover
 
-2026-12-12 · Astra 6.3 → owner review → Claude Opus after approval · P-005. Branch docs/p-001-v1-planning. Last clean checkpoint before the visual refinement a7beefd, baseline b2fa913 on dev and main. No remote. Only intended design, requirements, test and recovery records changed for this update. Check git status and log on resume.
+2026-12-12 · Astra 6.3 → Claude Opus for [P-004a independent review](../docs/CLAUDE_REVIEW.md) → owner discussion. Branch docs/p-001-v1-planning. Last verified design checkpoint be485b7, clean before the review instructions. Local dev and main at b2fa913. No remote. This update changes only the review sequence and planning records. Check git status and log on resume.
+
+- Claude's first assignment is to challenge the plan, explain the evidence and recommend what to keep, change or validate. Review the current planning branch, including the motion refinement. Stop after reporting. P-005 and I-001 remain blocked. The older archive describes the later qualification phase.
 
 - Owner added an Apple-inspired minimalist visual direction and fluid transitions, especially for popups. [UI design](../UI_DESIGN.md) and [benchmarks](../PERFORMANCE_BENCHMARKS.md) supersede the archived motion assumptions. A12a covers interruption, reduced motion and return to idle. Numeric timings and the revised plan await approval. No UI implemented or profiled.
 - The visual revision passed the archived PowerShell link and task checks with 112 local references, 15 blocked tasks and 16 main cases. Additional checks verified one A12a subcase and I-011 coverage in both roadmap and ledger. Removed the contradictory blanket animation ban.
