@@ -1,3 +1,7 @@
 # Current status
 
-2026-12-12 · Local main and dev at b2fa913, no remote. P-001 through P-003 complete on docs/p-001-v1-planning. [Owner decisions](../DECISIONS.md) resolve Q15, P02 and P09. P-004 package drafted for P-005 owner review. Documentation checks underway. No implementation authorized or benchmarks run.
+2026-12-12 · **P-005 owner review pending.** Plan revision b3a821c on docs/p-001-v1-planning. Local main and dev remain at baseline b2fa913. No remote, merge, implementation, live qualification or benchmark results.
+
+- [Decisions](../DECISIONS.md) resolve Q15, P02 and P09. All stack choices, budgets and other proposed defaults await review.
+- [Plan](../IMPLEMENTATION_PLAN.md) and [acceptance cases](../ACCEPTANCE_CRITERIA.md) are ready for review. [Tasks](TASKS.md) I-001 through I-015 remain blocked.
+- Resume from [handover](HANDOVER.md). Verify branch and state before work.

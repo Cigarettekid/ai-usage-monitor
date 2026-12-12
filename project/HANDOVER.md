@@ -1,9 +1,7 @@
 # Latest handover
 
-2026-12-12 · Astra 6.3 · P-001 → P-002/P-003 · docs/p-001-v1-planning. Last verified baseline b2fa913 on main, clean before branch creation. No remote.
+2026-12-12 · Astra 6.3 → owner review → Claude Opus after approval · P-005. Branch docs/p-001-v1-planning. Last verified plan checkpoint b3a821c, baseline b2fa913 on dev and main. No remote. Working tree clean at plan checkpoint. Only review, index and handover records prepared afterward. Check git status and log on resume.
 
-- Preserved 21 original files. Inspected identity, ignore coverage, staged summary and reference image. git diff --cached --check passed. No product tests.
-- Checkpoint edits cover .gitignore, CLAUDE.md, GIT_WORKFLOW.md and project records. Only intended documentation changes present at preparation. Verify status and history on resume.
-- Workflow checkpoint 735f286. P-002 [provider review](../PROVIDER_CAPABILITIES.md) and index now prepared. No live calls. Owner discussion requested for Q15, passive Claude coverage and P09, no choice assumed.
-- Subsequent checkpoint 1c0ece7. Owner resolved Q15, P02 and P09. Local dev created at b2fa913. Updated instructions, requirements, workflows, provider guidance and records. Next prepare P-004 including the referenced benchmark document. Owner plan approval required before implementation.
-- Decisions checkpoint ccd5627. Architecture, UI, security and benchmark proposals drafted and indexed. Acceptance and roadmap drafted after design checkpoint 883da86. Validate references and record review. No product tests.
+- P-001–P-003 complete. P-004 submitted for review. [Decisions](../DECISIONS.md) cover the owner-approved pin/menu, conditional passive Claude coverage and dev workflow.
+- [Milestone handoff](handoffs/2026-12-12-P-004.md) describes the files, boundaries and Claude's first task. [Planning review](reviews/2026-12-12-P-004.md) records checks, findings and limitations. git diff --check b2fa913..HEAD and git fsck --full passed at the plan checkpoint. No application, build, provider calls or performance tests.
+- **Stop before implementation.** Owner plan approval and reviewed integration into dev are outstanding. Verify the [ledger](TASKS.md) and [open choices](../OPEN_QUESTIONS.md). After approval, record its exact scope and revision before enabling I-001. Live validation and the feasibility gate precede production.

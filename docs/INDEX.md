@@ -14,3 +14,4 @@ Start from the session records. Owner decisions supersede earlier briefs. Canoni
 - [Security and dependencies](../SECURITY.md) / [Performance benchmarks](../PERFORMANCE_BENCHMARKS.md)
 - [Implementation roadmap](../IMPLEMENTATION_PLAN.md) / [Acceptance and test plan](../ACCEPTANCE_CRITERIA.md)
 - [Review template](../.github/pull_request_template.md) / [Change history](../CHANGELOG.md)
+- [Planning self-review](../project/reviews/2026-12-12-P-004.md) / [Claude milestone briefing](../project/handoffs/2026-12-12-P-004.md)
