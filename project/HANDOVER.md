@@ -1,5 +1,32 @@
 # Latest handover
 
+## 2026-12-12 · Claude · I-004m motion
+
+**Branch:** feat/I-004m-motion, cut from feat/I-004-ui-spike at 7c7708b.
+- Commits: f21884b (P0 docs), 953a6b4 (code), plus the results and docs commit.
+- Not merged, not pushed. The owner's untracked `assets/icons/` is untouched.
+- Records: [Results](reviews/2026-12-12-I-004m-results.md), [motion spec](../docs/MOTION_DESIGN.md), [owner decisions](../DECISIONS.md).
+
+**Done:**
+- consumed rings in brand colors with a warning end-cap;
+- hover intent reveals details; click pins; Escape;
+- motion tokens with retargeting;
+- launch reveal; update and reset animations;
+- popup glide and crossfade; drag lift and edge snap;
+- theme crossfade; provider reflow; simulated fullscreen;
+- Settings page: refresh intervals for both providers with a short-Claude-interval warning, motion mode, warning style, snap, Low Resource Mode;
+- `--motion-demo` with scenarios, Replay and Stop.
+
+**Checks:** fmt and clippy -D warnings are clean; 60 tests pass, and the ignored `demo_window_controls` Windows test passes.
+
+**Key finding:** Windows Animation effects is off on the owner's PC, so the live widget shows no motion. The demo overrides this for review. Ask the owner how the live widget should behave.
+
+**Next:**
+1. Owner feel review, then tune timings.
+2. 60 Hz and 150%/200% DPI checks.
+3. I-004r resilience.
+4. Merges only with owner approval.
+
 ## 2026-12-12 · Astra · I-004 Claude refresh
 
 Branch feat/I-004-ui-spike, previous checkpoint cc8cfb0. Owner requested scheduled and manual /usage in the preview. Added claude_refresh.rs and updated main, menu and model. The [launch guide](../README.md) covers the updated root executable. An older running copy was preserved under target/AI Usage Monitor-aa292fe.exe. The owner’s untracked assets/icons/ remain untouched. No merge or push.

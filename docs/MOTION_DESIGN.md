@@ -61,13 +61,12 @@ No overshoot, springs or bounces.
 |---|---|---|
 | Popup open and close: opacity, scale 0.96→1, 6 DIP translation toward the anchor, scale origin at the corner nearest the ring | DirectComposition animation | 0 |
 | Ring hover 1.05, drag lift 1.02 | DComp scale transform around the ring center | 0 |
-| Provider switch: glide | Window moves at once, and a compensating visual offset animates to 0 over LAYOUT | 0 |
-| Provider switch: height | Window sized to the larger panel; animated rectangle clip | 0 |
+| Provider switch: glide and height | The popup window itself moves and resizes once per display frame over LAYOUT. The panel is drawn once at the larger height; a clip and a bottom cap (the same surface's bottom edge) give any shorter height. A compensating offset was rejected because the window bounds clip anything drawn outside them. | about 17 at 60 Hz (no redraw) |
 | Content crossfade | Old and new content visuals, opacity over FAST | 0 |
 | Ring arcs: launch, update, reset | App-drawn arc layer above a cached static layer (disc, tracks, logo) | about 20–40 at 60 Hz |
 | Popup bars | Redrawn with the ring's animated value (same curve and start time) | shared with the ring frames |
 | Theme change | New surfaces drawn once; old→new opacity crossfade over THEME | 1 draw |
-| Edge snap | Compensating offset over SNAP | 0 |
+| Edge snap | Stack window moved per display frame over SNAP (hit-testing matches) | about 13 at 60 Hz |
 | Fullscreen hide | Every animation cancelled; hidden immediately | 0 |
 
 **Visual quality during scaling:**
@@ -76,8 +75,9 @@ No overshoot, springs or bounces.
 - no SVG is reloaded and no bitmap is regenerated during interaction.
 
 **Hit testing during transitions:**
-- the popup window is placed at its final position before the first frame, so hit-testing matches the destination;
-- the hover corridor (grace period) covers the gap during a glide;
+- on open, the popup window is placed at its final position before the first frame, so hit-testing matches the destination;
+- during a provider glide or edge snap, the window itself moves each frame, so hit-testing always matches what is visible;
+- the footer pin control is inert while the popup glides;
 - a hover-scaled ring is hit-tested on its unscaled square; the 5% growth stays inside the stack padding.
 
 ## 5. State machines
@@ -141,7 +141,8 @@ No overshoot, springs or bounces.
 | Drag lift | 1.02 | none | none |
 
 - **Low Resource Mode** forces None while active and restores the user's mode afterwards.
-- **The Windows setting** (`SPI_GETCLIENTAREAANIMATION`) is re-read on `WM_SETTINGCHANGE`.
+- **The Windows setting** ("Animation effects", `SPI_GETCLIENTAREAANIMATION`) is read whenever a transition starts.
+- **Finding (2026-12-12):** Animation effects are **off** on the owner's PC, so the live widget currently shows no motion; the earlier spike behaved the same way. The motion demo has a review-only override (on by default when Windows animations are off) so the owner can judge the feel. Whether the live widget should keep following the Windows setting is an owner question.
 
 ## 8. Warnings (C4)
 - **Brand colors are kept:** Claude #D97757, OpenAI #10A37F.
@@ -173,8 +174,17 @@ No overshoot, springs or bounces.
   - fullscreen hide and restore.
 - **Replay** repeats the last scenario.
 - **Stop** cancels every running animation and leaves the widget idle.
+- **Override Windows setting** (review only) shows motion even when Windows animation effects are off.
+- **Review aids:** `--scenario N` runs scenario N (0–9) at startup; `--menu --menu-page settings|demo` opens a menu page; `--log-frames FILE` appends the frame count and duration of each frame-pump run.
 
 ## 11. Performance
+Measured 2026-12-12 on the owner's PC (WARP renderer, 270 Hz monitor, release build):
+- arc-layer frame for both rings: median 0.07 ms, p95 0.12 ms; static-layer redraw: median 0.09 ms;
+- popup open (layout, draw, commit): median 3.2 ms;
+- launch sweep: about 220 frames over 810 ms (271 fps, display-paced), so about 15 ms of CPU in total;
+- settled with the popup pinned open: 0.0000% CPU over 30 s, 13.3 MB private, 26.8 MB working set.
+
+Targets:
 - **Arc frames:** about 0.1 ms each on WARP.
 - **Popup open:** compositor only.
 - **Settled:** 0 frames and 0% CPU.

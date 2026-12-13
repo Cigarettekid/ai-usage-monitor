@@ -1,12 +1,15 @@
 # Current status
 
-2026-12-12 · **Astra coding I-004**. See [launch guide](../README.md) for the current preview. **The plan is approved.**
+2026-12-12 · **Claude coding I-004m (motion), now in owner review.** The plan is approved. See the [launch guide](../README.md).
 
-- **I-001** is in review on feat/I-001-qualification ([results](reviews/2026-12-12-I-001-results.md)).
-- **I-004 UI spike** is in progress on feat/I-004-ui-spike, cut from I-001 ([interim](reviews/2026-12-12-I-004-spike-interim.md)):
-  - hover animates rings, click opens details, Pin/Unpin lives inside and right-click includes Widget size.
-  - earlier build with the WARP renderer idled at 7.8 MB private memory and 0% CPU.
-- **I-000b** continues; the owner tests after the reset.
-- The Windows preview now runs Claude Code /usage every five minutes and on request. A live command test advanced the local cache. Restart the previous widget to use the new executable.
+- **I-004m:**
+  - on feat/I-004m-motion (f21884b docs, 953a6b4 code), cut from feat/I-004-ui-spike 7c7708b;
+  - [results](reviews/2026-12-12-I-004m-results.md) and [motion spec](../docs/MOTION_DESIGN.md);
+  - the owner reviews the feel with `--motion-demo`;
+  - **finding:** Windows Animation effects is off on the owner's PC, so the live widget shows no motion until the owner decides.
+- **I-004 UI spike:** branch feat/I-004-ui-spike ([interim](reviews/2026-12-12-I-004-spike-interim.md)), continued by I-004m.
+- **I-001:** in review on feat/I-001-qualification ([results](reviews/2026-12-12-I-001-results.md)).
+- **I-000b:** continues; the owner tests after the reset.
+- **I-004r:** Claude refresh resilience, TODO before V1.0.
 
 dev is at fb8bf2f, main at b2fa913. No remote, no push. Merges need owner approval.
