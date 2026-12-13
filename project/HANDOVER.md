@@ -1,5 +1,9 @@
 # Latest handover
 
+## 2026-12-12 · Claude · 0.1.0 preview
+
+Owner approved the merge and a release package. feat/I-004m-motion fast-forwarded into dev and main at 01fd7d0 (main previously held only the bootstrap commit, so no conflicts). Annotated local tag `v0.1.0-preview`. `release\package.ps1` builds and writes `dist\AI-Usage-Monitor-0.1.0-preview-win-x64.zip` (exe + release\README.txt) and a `.sha256`; dist is ignored by Git. Checks on main: fmt, clippy -D warnings, 61 tests + ignored Windows interaction test, packaged exe smoke-run in demo mode. No remote, nothing pushed. New work: branch from dev.
+
 ## 2026-12-12 · Claude · gauge app icon
 
 Owner request. `icon/app.ico` (9 sizes, 16–256, each drawn separately) from `icon/make_icon.py` (Pillow; rerun to change it). `build.rs` finds the newest Windows Kits `rc.exe` (or `RC` env var), compiles `icon/app.rc` (icon + VERSIONINFO) and links the .res into the binary; without rc.exe the build warns and continues without an icon. No new crates.
