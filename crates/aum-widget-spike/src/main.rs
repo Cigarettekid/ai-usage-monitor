@@ -1340,11 +1340,8 @@ impl App {
     }
 
     fn static_spec(&self, i: usize) -> StaticSpec {
-        let now = self.now();
         let v = &self.providers[i];
         let target = self.targets(i);
-        let awaiting =
-            [WindowKind::FiveHour, WindowKind::Weekly].map(|k| self.awaiting(i, &k, now));
         let track = |t: Option<f32>| {
             if t.is_some() {
                 Track::Present
@@ -1357,9 +1354,6 @@ impl App {
             tracks: [track(target[0]), track(target[1])],
             loading: matches!(v.feed, Feed::Loading),
             unavailable: matches!(v.feed, Feed::Unavailable(_)),
-            badge_clock: model::freshness(v, now) == model::Freshness::Stale
-                || awaiting.iter().any(|a| *a),
-            pinned: self.pinned == Some(i),
         }
     }
 
@@ -1392,6 +1386,8 @@ impl App {
                     && self.settings.warn_style != WarnStyle::Off
             }),
             style: self.settings.warn_style,
+            badge_clock: stale || kinds.iter().any(|k| self.awaiting(i, k, now)),
+            pinned: self.pinned == Some(i),
         }
     }
 

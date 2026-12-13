@@ -473,8 +473,6 @@ pub struct StaticSpec {
     pub loading: bool,
     /// The provider reported that it cannot supply a reading.
     pub unavailable: bool,
-    pub badge_clock: bool,
-    pub pinned: bool,
 }
 
 /// The arc layer: displayed consumed fractions (possibly mid-animation).
@@ -486,6 +484,9 @@ pub struct ArcSpec {
     /// At or above the warning threshold (true reading, not the animated value).
     pub warn: [bool; 2],
     pub style: WarnStyle,
+    /// Badges sit in the arc layer, above the arcs, so an arc never covers them.
+    pub badge_clock: bool,
+    pub pinned: bool,
 }
 
 pub fn monogram(p: ProviderId) -> &'static str {
@@ -547,24 +548,6 @@ fn draw_ring_static_inner(p: &Painter, t: &Theme, logos: &Logos, spec: &StaticSp
             &TextStyle::new(10.5, t.text).semibold().center(),
         ),
     }
-    if spec.badge_clock {
-        p.circle(cx + 14.5, cy + 14.5, 6.5, t.surface);
-        p.icon(
-            '\u{E823}',
-            9.0,
-            rect(cx + 8.0, cy + 8.0, 13.0, 13.0),
-            t.text,
-        );
-    }
-    if spec.pinned {
-        p.circle(cx + 14.5, cy - 14.5, 6.5, provider_color(spec.provider));
-        p.icon(
-            '\u{E840}',
-            8.0,
-            rect(cx + 8.0, cy - 21.0, 13.0, 13.0),
-            hex(0xFFFFFF, 1.0),
-        );
-    }
 }
 
 /// Arc layer: consumed arcs clockwise from 12 o'clock in the brand color, with
@@ -593,6 +576,26 @@ fn draw_ring_arcs_inner(p: &Painter, t: &Theme, spec: &ArcSpec) {
             p.circle(ex, ey, STROKE * 0.5 + 0.9, t.surface);
             p.circle(ex, ey, STROKE * 0.5 + 0.2, t.danger);
         }
+    }
+    // Badges last: always on top of the arcs.
+    if spec.badge_clock {
+        p.circle(cx + 14.5, cy + 14.5, 6.5, t.surface);
+        p.icon(
+            '\u{E823}',
+            9.0,
+            rect(cx + 8.0, cy + 8.0, 13.0, 13.0),
+            t.text,
+        );
+    }
+    if spec.pinned {
+        p.circle(cx + 14.5, cy - 14.5, 7.3, t.surface);
+        p.circle(cx + 14.5, cy - 14.5, 6.5, provider_color(spec.provider));
+        p.icon(
+            '\u{E840}',
+            8.0,
+            rect(cx + 8.0, cy - 21.0, 13.0, 13.0),
+            hex(0xFFFFFF, 1.0),
+        );
     }
 }
 
