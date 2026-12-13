@@ -979,7 +979,7 @@ impl App {
         let review = self.demo.as_ref().is_some_and(|d| d.override_system);
         MotionMode::effective(
             self.settings.motion,
-            review || system_animations_enabled(),
+            review || !self.settings.follow_windows || system_animations_enabled(),
             self.settings.low_resource,
         )
     }
@@ -2813,9 +2813,15 @@ impl App {
             .map(|(l, m)| (l.to_string(), Action::Motion(m), st.motion == m))
             .collect(),
         });
+        rows.push(Self::toggle(
+            '\u{E7F4}',
+            "Follow Windows animations",
+            Action::ToggleFollowWindows,
+            st.follow_windows,
+        ));
         if st.low_resource {
             rows.push(Row::Note("Low Resource Mode · motion off".into()));
-        } else if !system_animations_enabled() {
+        } else if self.settings.follow_windows && !system_animations_enabled() {
             rows.push(Row::Note(
                 if self.demo.as_ref().is_some_and(|d| d.override_system) {
                     "Windows animations off · demo overrides"
@@ -3107,6 +3113,10 @@ impl App {
             }
             Action::ToggleSnap => {
                 self.settings.edge_snap = !self.settings.edge_snap;
+                self.save_settings();
+            }
+            Action::ToggleFollowWindows => {
+                self.settings.follow_windows = !self.settings.follow_windows;
                 self.save_settings();
             }
             Action::ToggleLowResource => {

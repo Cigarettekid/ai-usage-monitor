@@ -142,6 +142,7 @@ No overshoot, springs or bounces.
 
 - **Low Resource Mode** forces None while active and restores the user's mode afterwards.
 - **The Windows setting** ("Animation effects", `SPI_GETCLIENTAREAANIMATION`) is read whenever a transition starts.
+- **Follow Windows animations** (Settings, default on): when switched off, the widget's own Motion setting applies regardless of the Windows setting. The widget never changes the Windows setting, so other apps are unaffected. Low Resource Mode still forces None.
 - **Finding (2026-12-12):** Animation effects are **off** on the owner's PC, so the live widget currently shows no motion; the earlier spike behaved the same way. The motion demo has a review-only override (on by default when Windows animations are off) so the owner can judge the feel. Whether the live widget should keep following the Windows setting is an owner question.
 
 ## 8. Warnings (C4)

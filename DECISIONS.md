@@ -1,5 +1,9 @@
 # Owner decisions
 
+## 2026-12-12 · widget-only motion
+
+Windows Animation effects stay off on the owner's PC; only this widget should animate. Settings → **Follow Windows animations** (on by default, for accessibility) can be switched off so the widget uses its own Motion setting. The widget only reads the Windows setting and never changes it, so other apps are unaffected. Low Resource Mode still turns motion off.
+
 ## 2026-12-12 · I-004m motion plan approved with revisions
 
 The owner approved the [I-004m plan](project/handoffs/2026-12-12-I-004m-motion-plan.md) with these decisions. They supersede the remaining-ring, hover-sweep, click-to-open and red-arc directions below. Specification: [Motion design](docs/MOTION_DESIGN.md).

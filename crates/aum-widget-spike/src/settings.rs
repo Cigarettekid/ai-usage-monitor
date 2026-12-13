@@ -95,6 +95,9 @@ pub struct Settings {
     pub warn_at: f64,
     pub motion: MotionMode,
     pub low_resource: bool,
+    /// Follow Windows "Animation effects". Off = this widget animates per its
+    /// own Motion setting; Windows and other apps are never changed.
+    pub follow_windows: bool,
 }
 
 impl Default for Settings {
@@ -107,6 +110,7 @@ impl Default for Settings {
             warn_at: 90.0,
             motion: MotionMode::Full,
             low_resource: false,
+            follow_windows: true,
         }
     }
 }
@@ -137,6 +141,7 @@ impl Settings {
                 }
                 "motion" => s.motion = MotionMode::from_key(v).unwrap_or(s.motion),
                 "low_resource" => s.low_resource = v == "1",
+                "follow_windows" => s.follow_windows = v != "0",
                 _ => {}
             }
         }
@@ -145,7 +150,7 @@ impl Settings {
 
     pub fn serialize(&self) -> String {
         format!(
-            "claude_interval={}\ncodex_interval={}\nedge_snap={}\nwarning_style={}\nwarning_at={}\nmotion={}\nlow_resource={}\n",
+            "claude_interval={}\ncodex_interval={}\nedge_snap={}\nwarning_style={}\nwarning_at={}\nmotion={}\nlow_resource={}\nfollow_windows={}\n",
             self.claude_interval.key(),
             self.codex_interval.key(),
             self.edge_snap as u8,
@@ -153,6 +158,7 @@ impl Settings {
             self.warn_at,
             self.motion.key(),
             self.low_resource as u8,
+            self.follow_windows as u8,
         )
     }
 
@@ -195,6 +201,7 @@ mod tests {
         assert_eq!(s.warn_style, WarnStyle::EndCap);
         assert_eq!(s.warn_at, 90.0);
         assert!(!s.low_resource);
+        assert!(s.follow_windows);
     }
 
     #[test]
@@ -207,6 +214,7 @@ mod tests {
             warn_at: 85.0,
             motion: MotionMode::Reduced,
             low_resource: true,
+            follow_windows: false,
         };
         assert_eq!(Settings::parse(&s.serialize()), s);
         let bad = Settings::parse("claude_interval=7\nmotion=wild\nwarning_at=5\ngarbage\n");

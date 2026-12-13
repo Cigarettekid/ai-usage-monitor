@@ -79,6 +79,7 @@ pub enum Action {
     CodexEvery(crate::settings::Interval),
     ToggleSnap,
     ToggleLowResource,
+    ToggleFollowWindows,
     Demo(Scenario),
     DemoReplay,
     DemoStop,
@@ -100,6 +101,7 @@ impl Action {
                 | Action::CodexEvery(_)
                 | Action::ToggleSnap
                 | Action::ToggleLowResource
+                | Action::ToggleFollowWindows
                 | Action::ToggleDemoOverride
         )
     }
