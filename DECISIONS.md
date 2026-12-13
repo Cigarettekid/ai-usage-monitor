@@ -1,5 +1,22 @@
 # Owner decisions
 
+## 2026-12-12 · I-004m motion plan approved with revisions
+
+The owner approved the [I-004m plan](project/handoffs/2026-12-12-I-004m-motion-plan.md) with these decisions. They supersede the remaining-ring, hover-sweep, click-to-open and red-arc directions below. Specification: [Motion design](docs/MOTION_DESIGN.md).
+
+- **C1** Rings show consumed quota for both rings.
+- **C2** The hover sweep is removed entirely. Hover never restarts ring animations.
+- **C3** Hover reveals provider details. Left-click pins or unpins the popup. The footer pin control stays. Escape dismisses or unpins.
+- **C4** Brand colors stay (Claude #D97757, OpenAI #10A37F). Above the warning threshold (default 90% used) show a subtle red end-cap and warning text. Warning style is configurable (end-cap, full arc, off).
+- **C5–C8** as planned: launch sweep only at launch or provider addition; Full / Reduced / None motion modes; popup 0.96→1 over 240 ms with 6 DIP translation; ring hover 1.05.
+- **Edge snapping** on by default with an option to disable it. **Default motion mode** Full, lowered by the Windows animation setting and Low Resource Mode.
+- **Refresh interval** 5, 10, 15 minutes or Manual, for both Codex and Claude (owner extended it to Codex). Show a warning that short Claude intervals run /usage often and can be rate limited. Do not measure the Claude refresh cost for now. Avoid scheduled refreshes during fullscreen and Low Resource Mode. No visual interaction may trigger a provider refresh.
+- **Claude refresh resilience** (back-off, cooldown, circuit breaker) is a separate task before V1.0 and does not block the motion prototype.
+- **Visual quality:** cached logos and static ring surfaces stay sharp under hover scaling and DPI changes; no SVG reload or bitmap regeneration during interaction; hit-testing and corridors stay consistent during glides; no accidental dismissal or input lag.
+- **High refresh rate:** time-based interpolation; the 40-frame budget is a reference, not a limit; evaluate on 60 Hz and high-refresh monitors; all animation work terminates.
+- **Motion demo mode** with simulated data only, individual scenarios, replay and an explicit stop, so the owner can review the feel before final polish.
+- No merge or push without separate owner approval.
+
 ## 2026-12-12 · Claude refresh in the local preview
 
 Owner requested background Claude Code `/usage` every five minutes and on Refresh Claude. Use the installed client's built-in command. This supersedes passive-only scheduling for the preview. The cache remains the data source. Q9 remains unchanged. No direct endpoint access or credential handling.

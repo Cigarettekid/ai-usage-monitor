@@ -12,7 +12,7 @@ Start from the session records. Owner decisions supersede earlier briefs. Canoni
 - [Astra planning prompt](../ASTRA_PLANNING_PROMPT.md) / [UI reference](../assets/claude_usage_reference.png)
 
 - [Provider evidence and qualification gate](../PROVIDER_CAPABILITIES.md)
-- [Architecture](../ARCHITECTURE.md) / [UI design](../UI_DESIGN.md)
+- [Architecture](../ARCHITECTURE.md) / [UI design](../UI_DESIGN.md) / [Motion design · I-004m](MOTION_DESIGN.md) / [I-004m plan](../project/handoffs/2026-12-12-I-004m-motion-plan.md)
 - [Security and dependencies](../SECURITY.md) / [Performance benchmarks](../PERFORMANCE_BENCHMARKS.md)
 - [Implementation roadmap](../IMPLEMENTATION_PLAN.md) / [Acceptance and test plan](../ACCEPTANCE_CRITERIA.md)
 - [Review template](../.github/pull_request_template.md) / [Change history](../CHANGELOG.md)
