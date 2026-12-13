@@ -13,6 +13,8 @@ Double-click **AI Usage Monitor.exe** in the project folder. The widget appears 
 - For sample data, run `& '.\AI Usage Monitor.exe' --demo` in PowerShell. Demo size changes are temporary.
 - To review motion, run `& '.\AI Usage Monitor.exe' --motion-demo` and right-click the tray icon → **Motion demo** for scenarios, Replay and Stop. It uses simulated data only. Windows **Animation effects** are off on this PC; the demo overrides that for review. For the live widget, right-click the tray icon → **Settings** → turn off **Follow Windows animations** to animate only this widget; other apps are unaffected.
 
+To make the shareable zip, run `powershell -File release\package.ps1`; it writes `dist\AI-Usage-Monitor-0.1.0-preview-win-x64.zip` and its SHA-256 (end-user guide: [release/README.txt](release/README.txt)).
+
 Local binaries are excluded from Git. Run `cargo build --release --locked --target x86_64-pc-windows-msvc -p aum-widget-spike` in the project directory. Copy `target\x86_64-pc-windows-msvc\release\aum-widget-spike.exe` to the project root as `AI Usage Monitor.exe` after quitting the preview.
 
 Start with [AGENTS.md](AGENTS.md) (Codex) or [CLAUDE.md](CLAUDE.md) (Claude Code), then [document index](docs/INDEX.md) and [current status](project/STATUS.md).

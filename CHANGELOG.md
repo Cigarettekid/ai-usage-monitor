@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0 preview — native widget preview (2026-12-12)
+Owner-approved preview package of the standalone widget; not the V1.0 release. Unsigned. Package: `release\package.ps1` → `dist\AI-Usage-Monitor-0.1.0-preview-win-x64.zip`.
+- Ring stack showing used quota for Claude Code and Codex, details on hover, pin on click, drag with edge snap, Light / Dark / Glass themes, sizes.
+- I-004m motion system: launch reveal, adaptive arc updates, confirmed-reset animation, popup glide and crossfades; Full / Reduced / None motion, Follow Windows animations, Low Resource Mode; idle CPU 0%.
+- Tray icon with a live usage glyph; options menu (refresh, show/hide, settings, quit).
+- Refresh intervals 1 / 5 / 10 / 15 minutes, typed minutes or Manual (default 5), with a red warning for Claude under 5 minutes.
+- Right-click a ring for a quick refresh menu placed where its details open; the refreshed ring replays its reveal.
+- Soft hover halo; gauge app icon and file details.
+- Not yet done for V1.0: Claude refresh resilience (I-004r), 60 Hz and 150 / 200% DPI checks, installer and autostart, code signing, independent release review.
+
 ## Unreleased — I-004 UI spike, interim (2026-12-12)
 - Add the disposable native widget spike: ring stack, detail popup, compositor-driven motion, pin/drag/menu, light, dark and glass themes, live data. WARP renderer by default (about 50 MB less memory than hardware D3D at the same draw speed).
 
