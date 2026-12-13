@@ -1,5 +1,13 @@
 # Latest handover
 
+## 2026-12-13 · Claude · release v0.3.0
+
+The owner reviewed the markers ("looks good") and approved release and publishing.
+- feat/I-004e-ring-elapsed-markers merged into dev (75dad0d). chore/release-0.3.0 (86fba87) bumped the version, README.txt and the changelog, and was merged into dev (fb57e7f); main fast-forwarded to it.
+- `release\package.ps1` built `release\v0.3.0\`, zip SHA-256 `0504e4ab1fac790fa645880ad143a0069a1a21754bb107e6daf669f863cfb2b6`. The packaged exe reports 0.3.0 and runs (7.9 MB private).
+- Annotated tag v0.3.0 is on fb57e7f. main, dev, the task branches and the tag are pushed. The GitHub release has the zip and the .sha256.
+- Next: V1.0 checklist (I-004r, 60 Hz and 150/200% DPI, glass on a light system, independent review, signing). New work branches from dev.
+
 ## 2026-12-13 · Claude · I-004e ring elapsed markers
 
 Owner brief (approved): elapsed-time markers on both rings, three styles, synchronized sweep. Branch **feat/I-004e-ring-elapsed-markers** from dev (75752c3); not merged, not pushed. Owner's untracked `assets/icons/` untouched.

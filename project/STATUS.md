@@ -1,8 +1,8 @@
 # Current status
 
-2026-12-12 · **v0.2.0 released.** Public repository https://github.com/Cigarettekid/ai-usage-monitor (history uses the owner's GitHub noreply email). Releases are kept in `release\<tag>\` (built by `release\package.ps1`, listed in [release/RELEASES.md](../release/RELEASES.md)) and on the GitHub Releases page: v0.1.0-preview, v0.2.0. Not V1.0 (owner keeps 0.x until the V1.0 checklist passes). See the [launch guide](../README.md).
+2026-12-13 · **v0.3.0 released** (elapsed-time markers on the rings). Public repository https://github.com/Cigarettekid/ai-usage-monitor. Releases are kept in `release\<tag>\` (built by `release\package.ps1`, listed in [release/RELEASES.md](../release/RELEASES.md)) and on the GitHub Releases page: v0.1.0-preview, v0.2.0, v0.3.0. Not V1.0 (owner keeps 0.x until the V1.0 checklist passes). See the [launch guide](../README.md).
 
-- **I-004e (2026-12-13):** elapsed-time markers on both rings, in three styles (Radial tick default, Small dot, Cutout) with an on/off switch. They sweep from 12 o'clock in step with the arcs. Branch feat/I-004e-ring-elapsed-markers, in REVIEW ([results](reviews/2026-12-13-I-004e-results.md)). Not merged or pushed. Owner visual review is next.
+- **I-004e (2026-12-13):** elapsed-time markers on both rings, in three styles (Radial tick default, Small dot, Cutout) with an on/off switch. They sweep from 12 o'clock in step with the arcs. Owner review OK; merged to dev and main and released as v0.3.0 ([results](reviews/2026-12-13-I-004e-results.md)).
 - **I-004m:**
   - feat/I-004m-motion (head 9e81e88), merged to dev and main;
   - [results](reviews/2026-12-12-I-004m-results.md) and [motion spec](../docs/MOTION_DESIGN.md);
