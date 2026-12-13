@@ -18,7 +18,7 @@ Status is tracked here. See [scope by task](../IMPLEMENTATION_PLAN.md) and [acce
 | I-002 | Codex qualification | Claude | I-001 | BLOCKED | F1–F4 Codex |
 | I-003 | Claude qualification | Claude | I-001 | BLOCKED | F1–F4 Claude |
 | I-004 | Native UI spike and viability review | Claude/Astra | P-005, I-000; parallel with I-001–I-003 | IN_PROGRESS | Hover sweep, click details, pin and sizes in aa292fe. Added scheduled and manual Claude /usage, verified live cache update. Full-cycle timing, AccessKit, keyboard, DPI and glass remain pending. [Interim](reviews/2026-12-12-I-004-spike-interim.md) |
-| I-004m | Premium motion and interaction refinement | Claude | I-004; owner approval 2026-12-12 | REVIEW | f21884b, 953a6b4 on feat/I-004m-motion; 60 tests, clippy clean, Windows interaction test passes; [results](reviews/2026-12-12-I-004m-results.md); owner feel review via --motion-demo pending |
+| I-004m | Premium motion and interaction refinement | Claude | I-004; owner approval 2026-12-12 | REVIEW | feat/I-004m-motion head f6eac31; 61 tests, clippy clean, Windows interaction test passes; [results](reviews/2026-12-12-I-004m-results.md); owner hands-on review OK 2026-12-12; merge awaits owner approval; 60 Hz and 150/200% DPI checks open |
 | I-004r | Claude refresh resilience (back-off, cooldown, circuit breaker) | Claude | I-004m | TODO | Before V1.0; A18–A19 |
 | I-005 | Domain | Claude | I-004 passed | BLOCKED | A02–A06 |
 | I-005a | Reusable resilience components | Claude | I-005 | BLOCKED | A18–A19 |

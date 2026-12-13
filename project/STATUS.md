@@ -1,12 +1,12 @@
 # Current status
 
-2026-12-12 · **Claude coding I-004m (motion), now in owner review.** The plan is approved. See the [launch guide](../README.md).
+2026-12-12 · **I-004m (motion) accepted by the owner in hands-on review; awaiting merge approval.** See the [launch guide](../README.md).
 
 - **I-004m:**
-  - on feat/I-004m-motion (f21884b docs, 953a6b4 code), cut from feat/I-004-ui-spike 7c7708b;
+  - on feat/I-004m-motion (head f6eac31), cut from feat/I-004-ui-spike 7c7708b; not merged or pushed;
   - [results](reviews/2026-12-12-I-004m-results.md) and [motion spec](../docs/MOTION_DESIGN.md);
-  - the owner reviews the feel with `--motion-demo`;
-  - **finding:** Windows Animation effects is off on the owner's PC, so the live widget shows no motion until the owner decides.
+  - follow-ups done in review: Follow Windows animations, tray icon, refresh intervals 1/5/10/15/Custom/Manual, soft hover halo, ring right-click refresh menu, gauge app icon;
+  - the owner said "everything is good right now" (2026-12-12); 60 Hz and 150/200% DPI checks remain.
 - **I-004 UI spike:** branch feat/I-004-ui-spike ([interim](reviews/2026-12-12-I-004-spike-interim.md)), continued by I-004m.
 - **I-001:** in review on feat/I-001-qualification ([results](reviews/2026-12-12-I-001-results.md)).
 - **I-000b:** continues; the owner tests after the reset.
