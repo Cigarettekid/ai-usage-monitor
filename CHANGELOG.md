@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.1.0 preview — native widget preview (2026-12-12)
-Owner-approved preview package of the standalone widget; not the V1.0 release. Unsigned. Package: `release\package.ps1` → `dist\AI-Usage-Monitor-0.1.0-preview-win-x64.zip`.
+Owner-approved preview package of the standalone widget; not the V1.0 release. Unsigned. Package: `release\v0.1.0-preview\AI-Usage-Monitor-0.1.0-preview-win-x64.zip` (see [release/RELEASES.md](release/RELEASES.md)).
 - Ring stack showing used quota for Claude Code and Codex, details on hover, pin on click, drag with edge snap, Light / Dark / Glass themes, sizes.
 - I-004m motion system: launch reveal, adaptive arc updates, confirmed-reset animation, popup glide and crossfades; Full / Reduced / None motion, Follow Windows animations, Low Resource Mode; idle CPU 0%.
 - Tray icon with a live usage glyph; options menu (refresh, show/hide, settings, quit).

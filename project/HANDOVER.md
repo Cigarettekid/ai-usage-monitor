@@ -1,9 +1,13 @@
 # Latest handover
 
+## 2026-12-12 · Claude · release folders
+
+Owner request: keep every release. `release\package.ps1 [-Label x] [-Force]` reads the workspace version from Cargo.toml, builds with `AUM_RELEASE_LABEL`, and writes `release\v<version>[-label]\` (zip, .sha256, unzipped app); it refuses an existing folder and appends to `release/RELEASES.md`. `build.rs` now generates the resource script (version from Cargo, label in ProductVersion); `icon/app.rc` removed. `/release/v*/` is git-ignored; `dist\` retired (0.1.0 preview moved to `release\v0.1.0-preview\`). For V1.0: set version 1.0.0, run the script, tag after approval.
+
 ## 2026-12-12 · Claude · GitHub remote and pin badge
 
 - Remote: private https://github.com/Cigarettekid/ai-usage-monitor (`origin`), all branches and tag `v0.1.0-preview` pushed; branches track origin.
-- fix/I-004m-pin-badge (6ffcdc4): ring pin and clock badges now drawn above the arcs. Awaiting owner check and merge approval; not in the 0.1.0 preview zip.
+- fix/I-004m-pin-badge (6ffcdc4): ring pin and clock badges now drawn above the arcs. Merged to dev and main with owner approval; not in the 0.1.0 preview zip.
 
 ## 2026-12-12 · Claude · 0.1.0 preview
 

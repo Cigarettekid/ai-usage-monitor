@@ -1,5 +1,9 @@
 # Owner decisions
 
+## 2026-12-12 · one folder per release
+
+Every release is kept under `release\<tag>\` (v0.1.0-preview, v1.0.0, v1.1.0, …) with its zip, SHA-256 and unzipped app; earlier releases are never overwritten. The version comes from Cargo.toml (also embedded in the exe's file details); `-Label` marks pre-releases. Binaries stay out of Git; `release/RELEASES.md` records tag, date, commit and checksum.
+
 ## 2026-12-12 · GitHub remote
 
 The owner approved a GitHub repository: **private** `Cigarettekid/ai-usage-monitor` (remote `origin`, default branch main). All branches and the `v0.1.0-preview` tag were pushed after a history scan found no secrets. Pushes stay on task branches per GIT_WORKFLOW; no force pushes. The untracked `assets/icons/` is not pushed.
