@@ -1,5 +1,9 @@
 # Latest handover
 
+## 2026-12-12 · Claude · gauge app icon
+
+Owner request. `icon/app.ico` (9 sizes, 16–256, each drawn separately) from `icon/make_icon.py` (Pillow; rerun to change it). `build.rs` finds the newest Windows Kits `rc.exe` (or `RC` env var), compiles `icon/app.rc` (icon + VERSIONINFO) and links the .res into the binary; without rc.exe the build warns and continues without an icon. No new crates.
+
 ## 2026-12-12 · Claude · ring right-click menu
 
 Owner request. `ring_proc` WM_RBUTTONUP → `ring_menu(i)`: unpin, hide the popup, `open_menu(Page::Ring(p))`. `menu::Page::Ring`, `Action::RefreshRing`, `menu::width(page)` (quick menu 228 DIP). `refresh_ring` refreshes that provider and calls `launch(i)` for that ring only. Review aid: `--menu --menu-page claude|codex`. Covered in the ignored `demo_window_controls` test.
