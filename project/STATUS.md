@@ -1,9 +1,9 @@
 # Current status
 
-2026-12-12 · **0.1.0 preview released locally.** The owner approved; feat/I-004m-motion fast-forwarded into dev and main (01fd7d0), tag `v0.1.0-preview`, package in `release\v0.1.0-preview\` built by `release\package.ps1` (binaries not in Git; one folder per release, listed in release/RELEASES.md). Not V1.0; nothing pushed. See the [launch guide](../README.md).
+2026-12-12 · **v0.2.0 released.** Public repository https://github.com/Cigarettekid/ai-usage-monitor (history uses the owner's GitHub noreply email). Releases are kept in `release\<tag>\` (built by `release\package.ps1`, listed in [release/RELEASES.md](../release/RELEASES.md)) and on the GitHub Releases page: v0.1.0-preview, v0.2.0. Not V1.0 (owner keeps 0.x until the V1.0 checklist passes). See the [launch guide](../README.md).
 
 - **I-004m:**
-  - on feat/I-004m-motion (head f6eac31), cut from feat/I-004-ui-spike 7c7708b; not merged or pushed;
+  - feat/I-004m-motion (head 9e81e88), merged to dev and main;
   - [results](reviews/2026-12-12-I-004m-results.md) and [motion spec](../docs/MOTION_DESIGN.md);
   - follow-ups done in review: Follow Windows animations, tray icon, refresh intervals 1/5/10/15/Custom/Manual, soft hover halo, ring right-click refresh menu, gauge app icon;
   - the owner said "everything is good right now" (2026-12-12); 60 Hz and 150/200% DPI checks remain.
@@ -12,4 +12,4 @@
 - **I-000b:** continues; the owner tests after the reset.
 - **I-004r:** Claude refresh resilience, TODO before V1.0.
 
-dev is at fb8bf2f, main at b2fa913. No remote, no push. Merges need owner approval.
+main and dev are pushed to origin. New work: branch from dev. Merges and releases need owner approval.

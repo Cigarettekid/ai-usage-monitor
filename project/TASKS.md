@@ -4,21 +4,21 @@ Status is tracked here. See [scope by task](../IMPLEMENTATION_PLAN.md) and [acce
 
 | ID | Task | Owner | Depends on | Status | Acceptance |
 |---|---|---|---|---|---|
-| P-001 | Local bootstrap | Astra | — | DONE | b2fa913, no remote |
+| P-001 | Local bootstrap | Astra | — | DONE | b179113, no remote |
 | P-002 | Provider research | Astra | P-001 | DONE | [Capability matrix](../PROVIDER_CAPABILITIES.md), live checks pending |
-| P-003 | Q15 discussion | Astra/owner | P-001 | DONE | [Owner resolutions](../DECISIONS.md) in ccd5627 |
+| P-003 | Q15 discussion | Astra/owner | P-001 | DONE | [Owner resolutions](../DECISIONS.md) in e1ba4d7 |
 | P-004 | Design, smooth motion and roadmap | Astra | P-002, P-003 | DONE | [Plan package](../docs/INDEX.md) and acceptance coverage |
 | P-004a | [Independent pre-implementation review](../docs/CLAUDE_REVIEW.md) | Claude | P-004 draft | DONE | [Findings](reviews/2026-12-12-P-004a-claude-review.md); owner responses in [decisions](../DECISIONS.md) |
 | P-006 | Targeted plan revision from P-004a | Claude draft, Astra review | P-004a | DONE | Branch docs/p-006-plan-revision; [Astra handoff](handoffs/2026-12-12-P-006.md) |
 | P-007 | Per-provider refresh, revision 2 | Claude draft, Astra review | P-006, owner Q10 | DONE | Branch docs/p-007-provider-refresh; [Astra handoff](handoffs/2026-12-12-P-007.md) |
 | I-000b | Claude client-cache behavior | Claude + owner | Q6, Q10.3 | IN_PROGRESS | Step 3 confirmed 2026-12-12: opening /usage refreshed the cache (fetch 18:43:34 → 20:15:08 UTC, 5 h 22.1 → 56.9%). Second refresh 21:16:30 UTC also owner-triggered by /usage (5 h 84.4%); no automatic refresh observed yet. Codex 5 h resetsAt stable (fixed window). Reset crossing pending (Claude 22:20, Codex 23:17:47 UTC) |
 | I-000 | Owner-assisted evidence check | Claude | Owner Q6 authorization | DONE | [Evidence report](reviews/2026-12-12-I-000-evidence.md); Q7 resolved |
-| P-005 | Owner plan approval | Owner | P-006, P-007, I-000 | DONE | Approved revision ee28029 ([decisions](../DECISIONS.md)) |
-| I-001 | Qualification setup from observed shapes | Claude | P-005, I-000, reviewed dev | REVIEW | 7e51bc1 on feat/I-001-qualification; 41 tests, clippy clean; [results](reviews/2026-12-12-I-001-results.md) |
+| P-005 | Owner plan approval | Owner | P-006, P-007, I-000 | DONE | Approved revision 5fc75fd ([decisions](../DECISIONS.md)) |
+| I-001 | Qualification setup from observed shapes | Claude | P-005, I-000, reviewed dev | REVIEW | 17a698a on feat/I-001-qualification; 41 tests, clippy clean; [results](reviews/2026-12-12-I-001-results.md) |
 | I-002 | Codex qualification | Claude | I-001 | BLOCKED | F1–F4 Codex |
 | I-003 | Claude qualification | Claude | I-001 | BLOCKED | F1–F4 Claude |
-| I-004 | Native UI spike and viability review | Claude/Astra | P-005, I-000; parallel with I-001–I-003 | IN_PROGRESS | Hover sweep, click details, pin and sizes in aa292fe. Added scheduled and manual Claude /usage, verified live cache update. Full-cycle timing, AccessKit, keyboard, DPI and glass remain pending. [Interim](reviews/2026-12-12-I-004-spike-interim.md) |
-| I-004m | Premium motion and interaction refinement | Claude | I-004; owner approval 2026-12-12 | REVIEW | feat/I-004m-motion head f6eac31; 61 tests, clippy clean, Windows interaction test passes; [results](reviews/2026-12-12-I-004m-results.md); owner hands-on review OK 2026-12-12; merged to dev and main, tag v0.1.0-preview; 60 Hz and 150/200% DPI checks open |
+| I-004 | Native UI spike and viability review | Claude/Astra | P-005, I-000; parallel with I-001–I-003 | IN_PROGRESS | Hover sweep, click details, pin and sizes in fead43e. Added scheduled and manual Claude /usage, verified live cache update. Full-cycle timing, AccessKit, keyboard, DPI and glass remain pending. [Interim](reviews/2026-12-12-I-004-spike-interim.md) |
+| I-004m | Premium motion and interaction refinement | Claude | I-004; owner approval 2026-12-12 | REVIEW | feat/I-004m-motion head 9e81e88; 61 tests, clippy clean, Windows interaction test passes; [results](reviews/2026-12-12-I-004m-results.md); owner hands-on review OK 2026-12-12; merged to dev and main, tag v0.1.0-preview; 60 Hz and 150/200% DPI checks open |
 | I-004r | Claude refresh resilience (back-off, cooldown, circuit breaker) | Claude | I-004m | TODO | Before V1.0; A18–A19 |
 | I-005 | Domain | Claude | I-004 passed | BLOCKED | A02–A06 |
 | I-005a | Reusable resilience components | Claude | I-005 | BLOCKED | A18–A19 |

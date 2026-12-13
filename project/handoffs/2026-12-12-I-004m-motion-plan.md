@@ -4,7 +4,7 @@
 
 ## 1. Where the branch stands
 
-**Branch:** `feat/I-004-ui-spike` at `7c7708b`. It is three commits by Astra after Claude's handover (`428d4c5`). Not merged, not pushed.
+**Branch:** `feat/I-004-ui-spike` at `148f1ae`. It is three commits by Astra after Claude's handover (`b356aa1`). Not merged, not pushed.
 
 **Re-verified by Claude today, with no code changed:**
 - `cargo fmt --all --check` passes.
@@ -13,44 +13,44 @@
 
 ### What Astra changed
 
-**`aa292fe` · interaction and size**
+**`fead43e` · interaction and size**
 - Left-click opens details; the pin moved into the panel footer.
 - Hovering grows the ring and sweeps its arcs once.
 - Right-click → Widget size offers 36, 44, 52, 60 or 72 DIP, saved locally.
 
-**`cc8cfb0` · documentation**
+**`4a78220` · documentation**
 - UI_DESIGN, PRODUCT/UI_UX requirements, ACCEPTANCE, DECISIONS, README and the records were updated for click-to-open, remaining rings and the hover sweep.
 - The README describes launching a root `AI Usage Monitor.exe`. It is ignored by `*.exe` and not tracked, which is correct.
 
-**`7c7708b` · Claude refresh**
+**`148f1ae` · Claude refresh**
 - New `claude_refresh.rs` runs the installed `claude.exe` in its documented non-interactive mode:
   `-p /usage --safe-mode --no-session-persistence --tools "" --output-format json`.
 - It runs in a hidden window with output discarded, with Anthropic credential variables removed from its environment.
 - It runs at startup, every 5 minutes, and on Right-click → Refresh Claude.
 - The decision is recorded as owner-requested.
 
-### Claude's review notes on `7c7708b`
+### Claude's review notes on `148f1ae`
 These are not blockers; they are recorded for owner awareness.
 
 - **Probably no quota is used.** Astra's probe found that `-p /usage` reported zero model output and zero cost, so the concern Claude raised earlier ("`-p` sends a prompt to the model") appears not to apply to this built-in command. It should be re-verified whenever Claude Code updates, because the behavior is undocumented.
 - **This is endpoint polling through the official client.** It calls Anthropic's usage endpoint 12 times an hour. It shares a rate limit with the owner's own `/usage`, and the code does not yet distinguish a 429 or failed run from success. The resilience components (back-off, circuit breaker) were designed for exactly this, but they are not wired in.
 - **The helper's cost is unmeasured.** `claude.exe` is a 309 MB binary started every 5 minutes. Its CPU, memory and time per run are probably the largest resource cost of the whole widget. §15 of the brief requires measuring helper processes, so this goes into the measurement phase below.
 - **It does not pause.** The timer keeps running during fullscreen or Low Resource Mode. Neither exists yet in the spike; this will be wired when they do.
-- **Leftover file:** `target/AI Usage Monitor-aa292fe.exe` is an old copy kept while an instance was running. It is harmless and ignored by Git.
+- **Leftover file:** `target/AI Usage Monitor-fead43e.exe` is an old copy kept while an instance was running. It is harmless and ignored by Git.
 
 ## 2. Conflicts between the new brief and earlier decisions
 The brief changes several things decided earlier today. Claude's planned resolution is given for each; items marked **ask** need the owner's word before implementation.
 
 | # | Earlier decision (and where it is implemented) | New brief | Planned resolution |
 |---|---|---|---|
-| C1 | Rings show **remaining** (owner 2026-12-12; `d3b56cd`, UI_DESIGN in `cc8cfb0`) | §3: rings show **consumed** | Follow the brief and revert to consumed, matching the original Round 2 wording. |
-| C2 | Hover sweeps the arcs (`d3b56cd`, `aa292fe`) | §4: never restart ring animations on hover | Remove the hover sweep. Arcs animate only at launch, on new readings and on confirmed resets. |
-| C3 | **Left-click** opens details; hover only grows the ring (`aa292fe`) | §4: a 150 ms hover intent reveals the popup | **Ask.** Proposal: hover reveals (as the brief says) and click pins/unpins (the original Q15). The footer pin button stays as a second route. |
-| C4 | Red when less than 10% remains (`d3b56cd`) | §11: never permanently replace brand colors with warning colors | **Ask.** Proposal: the arc keeps its brand color. At 90% used or more, show a small red end-cap dot on the arc, red percentage text in the popup, and one gentle emphasis when the threshold is crossed. |
+| C1 | Rings show **remaining** (owner 2026-12-12; `087287c`, UI_DESIGN in `4a78220`) | §3: rings show **consumed** | Follow the brief and revert to consumed, matching the original Round 2 wording. |
+| C2 | Hover sweeps the arcs (`087287c`, `fead43e`) | §4: never restart ring animations on hover | Remove the hover sweep. Arcs animate only at launch, on new readings and on confirmed resets. |
+| C3 | **Left-click** opens details; hover only grows the ring (`fead43e`) | §4: a 150 ms hover intent reveals the popup | **Ask.** Proposal: hover reveals (as the brief says) and click pins/unpins (the original Q15). The footer pin button stays as a second route. |
+| C4 | Red when less than 10% remains (`087287c`) | §11: never permanently replace brand colors with warning colors | **Ask.** Proposal: the arc keeps its brand color. At 90% used or more, show a small red end-cap dot on the arc, red percentage text in the popup, and one gentle emphasis when the threshold is crossed. |
 | C5 | "Never animate through invented values on startup" (original UI_DESIGN) | §3: launch sweeps from 0 to consumed | Follow the brief, at launch or provider addition only. Text and accessibility values show the real number from the first frame. |
 | C6 | Single "Reduce motion" toggle | §14: Full, Reduced and No Motion modes | Replace the toggle with a three-way segmented control in the menu. |
-| C7 | Popup zoom 0.90→1 over 380 ms (`d3b56cd`) | §4: 0.96→1, 220–260 ms, 4–8 DIP translation | Follow the brief. |
-| C8 | Hover grows the ring to 1.10 (`d3b56cd`) | §4: 1.04–1.06, without moving neighbors | Follow the brief: 1.05, compositor transform only. |
+| C7 | Popup zoom 0.90→1 over 380 ms (`087287c`) | §4: 0.96→1, 220–260 ms, 4–8 DIP translation | Follow the brief. |
+| C8 | Hover grows the ring to 1.10 (`087287c`) | §4: 1.04–1.06, without moving neighbors | Follow the brief: 1.05, compositor transform only. |
 
 ## 3. Design approach
 

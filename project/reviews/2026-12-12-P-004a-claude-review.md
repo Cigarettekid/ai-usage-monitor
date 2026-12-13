@@ -1,6 +1,6 @@
 # P-004a · Claude Opus independent review of the V1.0 plan
 
-2026-12-12 · Claude Opus · Reviewed plan at `d3848ba` on `docs/p-001-v1-planning` (base `dev` = `b2fa913`). Review only. No implementation, prototypes, dependency installs, provider execution or credential access. This is a recommendation, not plan approval.
+2026-12-12 · Claude Opus · Reviewed plan at `6fe3d54` on `docs/p-001-v1-planning` (base `dev` = `b179113`). Review only. No implementation, prototypes, dependency installs, provider execution or credential access. This is a recommendation, not plan approval.
 
 ## 1. Executive summary
 
@@ -156,6 +156,6 @@ I did not run any client, inspect any credential store or read local Codex or Cl
 
 ## Checks run and limitations
 
-- `git status --short --branch`, `git log`, `git branch -a`, `git diff --stat dev..HEAD` confirmed a clean `docs/p-001-v1-planning` at `d3848ba`, with `dev`/`main` at `b2fa913`. All 27 changed planning files were read.
+- `git status --short --branch`, `git log`, `git branch -a`, `git diff --stat dev..HEAD` confirmed a clean `docs/p-001-v1-planning` at `6fe3d54`, with `dev`/`main` at `b179113`. All 27 changed planning files were read.
 - Official pages were fetched on 2026-12-12 through a web-fetch helper: Claude Code statusline, cli-reference, legal-and-compliance, commands, hooks, vscode-extension and vs-code-settings. Also the Claude usage-limits support article, the Codex app-server docs and README, and GitHub issue #70497. Parts of the long Codex pages were read through a summary, so "not found" claims for those tails are weaker.
 - No client was run, no credentials or local provider files were inspected and no measurements were taken. Footprint figures are estimates. The Codex launcher/shim behavior and the DWM inactive-backdrop behavior are assumptions to verify in I-000/I-004.

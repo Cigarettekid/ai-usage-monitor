@@ -7,11 +7,11 @@ Owner request: keep every release. `release\package.ps1 [-Label x] [-Force]` rea
 ## 2026-12-12 · Claude · GitHub remote and pin badge
 
 - Remote: private https://github.com/Cigarettekid/ai-usage-monitor (`origin`), all branches and tag `v0.1.0-preview` pushed; branches track origin.
-- fix/I-004m-pin-badge (6ffcdc4): ring pin and clock badges now drawn above the arcs. Merged to dev and main with owner approval; not in the 0.1.0 preview zip.
+- fix/I-004m-pin-badge (8dd444d): ring pin and clock badges now drawn above the arcs. Merged to dev and main with owner approval; not in the 0.1.0 preview zip.
 
 ## 2026-12-12 · Claude · 0.1.0 preview
 
-Owner approved the merge and a release package. feat/I-004m-motion fast-forwarded into dev and main at 01fd7d0 (main previously held only the bootstrap commit, so no conflicts). Annotated local tag `v0.1.0-preview`. `release\package.ps1` builds and writes `dist\AI-Usage-Monitor-0.1.0-preview-win-x64.zip` (exe + release\README.txt) and a `.sha256`; dist is ignored by Git. Checks on main: fmt, clippy -D warnings, 61 tests + ignored Windows interaction test, packaged exe smoke-run in demo mode. No remote, nothing pushed. New work: branch from dev.
+Owner approved the merge and a release package. feat/I-004m-motion fast-forwarded into dev and main at ca1e816 (main previously held only the bootstrap commit, so no conflicts). Annotated local tag `v0.1.0-preview`. `release\package.ps1` builds and writes `dist\AI-Usage-Monitor-0.1.0-preview-win-x64.zip` (exe + release\README.txt) and a `.sha256`; dist is ignored by Git. Checks on main: fmt, clippy -D warnings, 61 tests + ignored Windows interaction test, packaged exe smoke-run in demo mode. No remote, nothing pushed. New work: branch from dev.
 Follow-up (owner-approved): fix/release-static-crt adds `+crt-static` so the exe needs no VCRUNTIME140.dll; merged to dev and main, tag moved to include it.
 
 ## 2026-12-12 · Claude · gauge app icon
@@ -32,12 +32,12 @@ Owner request on feat/I-004m-motion. The new `tray.rs` adds a live usage glyph i
 - Tray left-click shows or hides the widget.
 - Tray right-click opens the options menu, which now includes Show/Hide widget.
 - Widget right-click does nothing (owner decision). The popup footer now points to the tray icon.
-- Also: the Follow Windows animations setting (8e1cf3e).
+- Also: the Follow Windows animations setting (b373c30).
 
 ## 2026-12-12 · Claude · I-004m motion
 
-**Branch:** feat/I-004m-motion, cut from feat/I-004-ui-spike at 7c7708b.
-- Commits: f21884b (P0 docs), 953a6b4 (code), plus the results and docs commit.
+**Branch:** feat/I-004m-motion, cut from feat/I-004-ui-spike at 148f1ae.
+- Commits: 6370746 (P0 docs), 3ff958e (code), plus the results and docs commit.
 - Not merged, not pushed. The owner's untracked `assets/icons/` is untouched.
 - Records: [Results](reviews/2026-12-12-I-004m-results.md), [motion spec](../docs/MOTION_DESIGN.md), [owner decisions](../DECISIONS.md).
 
@@ -63,7 +63,7 @@ Owner request on feat/I-004m-motion. The new `tray.rs` adds a live usage glyph i
 
 ## 2026-12-12 · Astra · I-004 Claude refresh
 
-Branch feat/I-004-ui-spike, previous checkpoint cc8cfb0. Owner requested scheduled and manual /usage in the preview. Added claude_refresh.rs and updated main, menu and model. The [launch guide](../README.md) covers the updated root executable. An older running copy was preserved under target/AI Usage Monitor-aa292fe.exe. The owner’s untracked assets/icons/ remain untouched. No merge or push.
+Branch feat/I-004-ui-spike, previous checkpoint 4a78220. Owner requested scheduled and manual /usage in the preview. Added claude_refresh.rs and updated main, menu and model. The [launch guide](../README.md) covers the updated root executable. An older running copy was preserved under target/AI Usage Monitor-fead43e.exe. The owner’s untracked assets/icons/ remain untouched. No merge or push.
 
 Claude Code 2.1.346 returned session and weekly percentages with zero reported model output and cost in the print-mode probe. The Rust command advanced fetchedAtMs on a network-enabled test at 61 s age. A repeat at 8 s did not. Retain the actual age. No continuous five-minute soak or live mouse test yet. Next verify a scheduled cycle in ordinary use and remaining I-004 items below.
 
@@ -71,7 +71,7 @@ Passed cargo fmt --all --check, cargo clippy --workspace --all-targets --offline
 
 ## 2026-12-12 · Astra · I-004 preview update
 
-Branch feat/I-004-ui-spike, code aa292fe. [Launch guide](../README.md) and [interaction update](../DECISIONS.md). The project-root AI Usage Monitor.exe is the updated local release build. The older target/release binary was locked by a running instance and was left alone. Owner icons remain untracked and untouched. No merges or pushes.
+Branch feat/I-004-ui-spike, code fead43e. [Launch guide](../README.md) and [interaction update](../DECISIONS.md). The project-root AI Usage Monitor.exe is the updated local release build. The older target/release binary was locked by a running instance and was left alone. Owner icons remain untracked and untouched. No merges or pushes.
 
 Updated main.rs, menu.rs and paint.rs for hover-only sweep, click-open details, panel pin control and persistent ring sizes. cargo fmt --all --check and cargo clippy --workspace --all-targets --offline -- -D warnings passed. cargo test --workspace --locked --offline passed 51 tests. cargo test --offline -p aum-widget-spike demo_window_controls -- --ignored passed separately on Windows. Built with the README command plus --offline. No live provider recheck, visual motion timing, mixed-DPI or saved-size restart test. Continue remaining I-004 checks below. Owner approval required for merge.
 
@@ -79,8 +79,8 @@ Updated main.rs, menu.rs and paint.rs for hover-only sweep, click-open details, 
 
 2026-12-12 · Claude → Astra (the owner moved coding to Astra because Claude is near its usage limit).
 
-**Branch:** feat/I-004-ui-spike, at d3b56cd plus this handover commit. It was cut from feat/I-001-qualification (7e51bc1..b4fe8bd, cdd50c3, 9bec451).
-- Not merged, no remote, no push. dev is at fb8bf2f, main at b2fa913.
+**Branch:** feat/I-004-ui-spike, at 087287c plus this handover commit. It was cut from feat/I-001-qualification (17a698a..717cac5, fe62546, 20a5cbd).
+- Not merged, no remote, no push. dev is at 4fc2abe, main at b179113.
 
 **Working tree:** clean except `assets/icons/` (untracked, added by the owner: `providers/claude-color.svg`, `providers/openai-color.svg`).
 - Not committed: their use needs the owner's trademark/rights decision.

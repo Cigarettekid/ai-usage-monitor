@@ -87,7 +87,7 @@ The owner gave these directions while reviewing the spike. Claude applied them i
 
 ## 2026-12-12 · P-005 final plan approval
 
-The owner states that the owner and Astra both approve the entire plan, and authorizes coding. The approved revision is **ee28029** on docs/p-007-provider-refresh: P-004 as amended by P-006 and P-007 revision 2, plus the [Astra review](project/reviews/2026-12-12-P-007-astra.md) notes. Those notes are:
+The owner states that the owner and Astra both approve the entire plan, and authorizes coding. The approved revision is **5fc75fd** on docs/p-007-provider-refresh: P-004 as amended by P-006 and P-007 revision 2, plus the [Astra review](project/reviews/2026-12-12-P-007-astra.md) notes. Those notes are:
 - manual reads share the interval budget (at most 60 starts per hour at 1 min);
 - the breaker opens after 3 consecutive transient failures, then allows a single delayed probe;
 - the 120 s recency window is measured from observation time;
