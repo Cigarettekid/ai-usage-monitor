@@ -1,5 +1,9 @@
 # Latest handover
 
+## 2026-12-12 · Claude · hover halo
+
+Owner brief: the hover ring was clipped. Root cause: the selection stroke (r 21.9 + 0.65 half-width = 22.55 DIP) exceeded the ring bitmap's 22-DIP half-size, and it switched on and off as a hard stroke in the static layer. Fix in `paint.rs` / `main.rs`: `RING_BLEED` 4 DIP on every ring layer, `STACK_PAD` 6, `draw_ring_halo` in a separate cached visual under the static layer with a retargeting opacity fade (`halo_fade`). Checked in dark, light and glass. Idle unchanged (0.0000% CPU, 7.9 MB private).
+
 ## 2026-12-12 · Claude · tray icon
 
 Owner request on feat/I-004m-motion. The new `tray.rs` adds a live usage glyph in the notification area (outer ring = Claude 5 h, inner ring = Codex 5 h, both showing used quota) with a two-provider tooltip. The icon is re-added after an Explorer restart.

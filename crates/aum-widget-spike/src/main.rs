@@ -75,7 +75,8 @@ use crate::motion::{
     POPUP_SHIFT_DIP, RING_HOVER_SCALE, Tween, progress_duration, t,
 };
 use crate::paint::{
-    ArcSpec, Painter, PopupSpec, RING_GAP, RING_SIZE, StaticSpec, Theme, ThemeKind, Track,
+    ArcSpec, Painter, PopupSpec, RING_BLEED, RING_GAP, RING_LAYER, RING_SIZE, StaticSpec, Theme,
+    ThemeKind, Track,
 };
 use crate::settings::{Interval, PRESETS, Settings, WarnStyle, clamp_minutes};
 
@@ -102,8 +103,9 @@ const T_DEMO: usize = 11;
 
 const GRACE_MS: u32 = 300;
 const INSET: f32 = 16.0;
-/// Transparent room around the stack so a hovered ring can grow without clipping.
-const STACK_PAD: f32 = 4.0;
+/// Transparent room around the stack so a hovered ring and its halo can grow
+/// without reaching the window edge (window bounds clip everything).
+const STACK_PAD: f32 = 6.0;
 /// A released stack closer than this to a work-area edge snaps to the inset.
 const SNAP_DIP: f32 = 32.0;
 
@@ -149,6 +151,13 @@ struct RingVis {
     effect: IDCompositionEffectGroup,
     stat: IDCompositionVisual,
     arc: IDCompositionVisual,
+    /// Soft selection halo below the disc, faded by the compositor.
+    halo: IDCompositionVisual,
+    halo_effect: IDCompositionEffectGroup,
+    halo_surface: Option<IDCompositionSurface>,
+    halo_key: Option<(ProviderId, ThemeKind, bool, u32)>,
+    /// Halo opacity, retargeted from its current value (rapid re-hover safe).
+    halo_fade: Tween,
     stat_surface: Option<IDCompositionSurface>,
     arc_surface: Option<IDCompositionSurface>,
     stat_key: Option<StatKey>,
@@ -567,8 +576,13 @@ fn new_ring_vis(dev: &IDCompositionDevice, parent: &IDCompositionVisual) -> Opti
         holder.SetEffect(&effect).ok()?;
         let stat = dev.CreateVisual().ok()?;
         let arc = dev.CreateVisual().ok()?;
+        let halo = dev.CreateVisual().ok()?;
+        let halo_effect = dev.CreateEffectGroup().ok()?;
+        halo.SetEffect(&halo_effect).ok()?;
+        halo_effect.SetOpacity2(0.0).ok()?;
         holder.AddVisual(&stat, false, None).ok()?;
         holder.AddVisual(&arc, true, &stat).ok()?;
+        holder.AddVisual(&halo, false, &stat).ok()?;
         parent.AddVisual(&holder, true, None).ok()?;
         Some(RingVis {
             holder,
@@ -576,6 +590,11 @@ fn new_ring_vis(dev: &IDCompositionDevice, parent: &IDCompositionVisual) -> Opti
             effect,
             stat,
             arc,
+            halo,
+            halo_effect,
+            halo_surface: None,
+            halo_key: None,
+            halo_fade: Tween::settled(0.0),
             stat_surface: None,
             arc_surface: None,
             stat_key: None,
@@ -1073,6 +1092,9 @@ impl App {
                 let _ = r.scale.SetCenterY2(size * s / 2.0);
             }
         }
+        for r in &self.rings {
+            self.place_layers(r);
+        }
     }
 
     /// Launch reveal for every ring: fade and rise with an 80 ms stagger.
@@ -1306,7 +1328,6 @@ impl App {
             unavailable: matches!(v.feed, Feed::Unavailable(_)),
             badge_clock: model::freshness(v, now) == model::Freshness::Stale
                 || awaiting.iter().any(|a| *a),
-            selected: self.popup.state == PopState::Shown && self.popup.provider == Some(i),
             pinned: self.pinned == Some(i),
         }
     }
@@ -1343,14 +1364,70 @@ impl App {
         }
     }
 
+    /// Drawing DPI for the ring size, and the layer side in pixels (with bleed).
     fn ring_px(&self) -> (f32, u32) {
         let dpi = self.dpi() * self.ring_size / RING_SIZE;
-        (dpi, (RING_SIZE * dpi / 96.0).round() as u32)
+        (dpi, (RING_LAYER * dpi / 96.0).round() as u32)
+    }
+
+    /// Layers sit `RING_BLEED` up and left of the ring square.
+    fn place_layers(&self, r: &RingVis) {
+        let (dpi, _) = self.ring_px();
+        let b = -(RING_BLEED * dpi / 96.0).round();
+        // SAFETY: visual properties.
+        unsafe {
+            for v in [&r.stat, &r.arc, &r.halo] {
+                let _ = v.SetOffsetX2(b);
+                let _ = v.SetOffsetY2(b);
+            }
+        }
+    }
+
+    /// The selected ring's halo fades in or out (compositor only, no redraw).
+    fn render_halo(&mut self, i: usize) {
+        let (dpi, px) = self.ring_px();
+        let theme = self.theme;
+        let provider = self.providers[i].provider;
+        let key = (provider, theme.kind, theme.dark, px);
+        if self.rings[i].halo_key != Some(key)
+            && let Ok(surf) = self.gfx.surface(px, px)
+        {
+            let gfx = &self.gfx;
+            let _ = gfx.draw(&surf, dpi, |dc| {
+                paint::draw_ring_halo(&Painter { dc, gfx }, &theme, provider)
+            });
+            // SAFETY: visual content update.
+            unsafe {
+                let _ = self.rings[i].halo.SetContent(&surf);
+            }
+            self.rings[i].halo_surface = Some(surf);
+            self.rings[i].halo_key = Some(key);
+        }
+        let on = self.popup.state == PopState::Shown && self.popup.provider == Some(i);
+        let target = if on { 1.0 } else { 0.0 };
+        if self.rings[i].halo_fade.to == target {
+            return;
+        }
+        let mode = self.mode();
+        let r = &mut self.rings[i];
+        r.halo_fade.retarget(target, mode.dur(t::FAST), EASE_OUT);
+        let dev = &self.gfx.dcomp;
+        // SAFETY: compositor animation on our visual.
+        unsafe {
+            if mode.any() {
+                if let Ok(a) = r.halo_fade.to_dcomp(dev) {
+                    let _ = r.halo_effect.SetOpacity(&a);
+                }
+            } else {
+                let _ = r.halo_effect.SetOpacity2(target);
+            }
+        }
     }
 
     /// Redraws a ring's layers only when their inputs changed: the static layer
     /// (logo included) is cached across hover, scaling and arc animation.
     fn render_ring(&mut self, i: usize) {
+        self.render_halo(i);
         let (dpi, px) = self.ring_px();
         let theme = self.theme;
         let at = Instant::now();
@@ -2440,6 +2517,7 @@ impl App {
             let _ = ring.scale.SetCenterY2(self.ring_size * s / 2.0);
             let _ = ring.effect.SetOpacity2(0.0);
         }
+        self.place_layers(&ring);
         self.pinned = self.pinned.map(|q| if q >= at { q + 1 } else { q });
         self.providers.insert(at, view);
         self.rings.insert(at, ring);

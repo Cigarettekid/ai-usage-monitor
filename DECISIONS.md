@@ -1,5 +1,9 @@
 # Owner decisions
 
+## 2026-12-12 · hover halo instead of a selection ring
+
+Owner brief: the hover emphasis ring showed a clipped edge. The hard brand-colored selection stroke is removed. Hover now shows a soft brand-colored halo that fades in and out (FAST, compositor opacity) together with the 1.05 scale. Ring layers get a 4-DIP transparent bleed and the stack padding grows from 4 to 6 DIP so neither the halo nor the scale is clipped at any ring size. No blur effect is used.
+
 ## 2026-12-12 · refresh interval choices
 
 Both Claude and Codex offer 1, 5, 10 or 15 minutes, Custom (typed minutes, 1–1440, with −/+) or Manual. Default 5 minutes for both. When Claude's interval is under 5 minutes (1 min or a typed value), a red warning appears under its buttons: frequent /usage shares Claude's rate limit and checks may fail. This replaces the earlier 5/10/15/Manual set and the under-15-minute note.

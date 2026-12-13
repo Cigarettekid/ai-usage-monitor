@@ -61,6 +61,7 @@ No overshoot, springs or bounces.
 |---|---|---|
 | Popup open and close: opacity, scale 0.96→1, 6 DIP translation toward the anchor, scale origin at the corner nearest the ring | DirectComposition animation | 0 |
 | Ring hover 1.05, drag lift 1.02 | DComp scale transform around the ring center | 0 |
+| Ring hover halo | Soft brand-colored glow in its own cached layer under the ring; opacity fade over FAST, retargeted from its current value so rapid re-hover never jumps. Replaces the hard selection ring, which overflowed the 44-DIP bitmap and was clipped flat. Every ring layer has a 4-DIP transparent bleed. | 0 (1 draw per size, DPI and theme) |
 | Provider switch: glide and height | The popup window itself moves and resizes once per display frame over LAYOUT. The panel is drawn once at the larger height; a clip and a bottom cap (the same surface's bottom edge) give any shorter height. A compensating offset was rejected because the window bounds clip anything drawn outside them. | about 17 at 60 Hz (no redraw) |
 | Content crossfade | Old and new content visuals, opacity over FAST | 0 |
 | Ring arcs: launch, update, reset | App-drawn arc layer above a cached static layer (disc, tracks, logo) | about 20–40 at 60 Hz |
@@ -98,7 +99,7 @@ No overshoot, springs or bounces.
 ### Rings
 `Idle → Animating → Idle` per ring and per arc.
 - A new reading retargets.
-- Hover changes only the scale and never touches the arcs.
+- Hover changes only the scale and the halo opacity, and never touches the arcs.
 - Launch runs once per process and per newly added provider.
 
 ### Drag
@@ -134,7 +135,7 @@ No overshoot, springs or bounces.
 | | Full (default) | Reduced | None |
 |---|---|---|---|
 | Popup | fade + scale + translate | fade only | immediate |
-| Ring hover | 1.05 scale | none | none |
+| Ring hover | 1.05 scale + halo fade | halo fade | halo shown immediately |
 | Arc update | animated | animated, shorter (≤ 200 ms) | immediate |
 | Launch | stagger + rise + sweep | fade only | immediate |
 | Glide / clip / crossfade | animated | crossfade only | immediate |

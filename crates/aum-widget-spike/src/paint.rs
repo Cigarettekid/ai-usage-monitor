@@ -414,6 +414,46 @@ pub fn level_color(t: &Theme, provider: ProviderId, warn_full: bool, muted: bool
 
 pub const RING_SIZE: f32 = 44.0;
 pub const RING_GAP: f32 = 8.0;
+/// Transparent margin around each ring layer (in RING_SIZE units) so nothing
+/// drawn near the edge, such as the hover halo, is ever cut by the bitmap bounds.
+pub const RING_BLEED: f32 = 4.0;
+/// Ring layer side including the bleed on both sides.
+pub const RING_LAYER: f32 = RING_SIZE + 2.0 * RING_BLEED;
+
+/// Runs `f` with the origin moved inside the bleed margin.
+fn bled(p: &Painter, f: impl FnOnce()) {
+    // SAFETY: transform saved and restored around the draw.
+    unsafe {
+        let mut old = Matrix3x2::default();
+        p.dc.GetTransform(&mut old);
+        p.dc.SetTransform(&(Matrix3x2::translation(RING_BLEED, RING_BLEED) * old));
+        f();
+        p.dc.SetTransform(&old);
+    }
+}
+
+/// Hover/selection emphasis: a soft brand-tinted halo that fades to nothing
+/// outside the disc (no hard border). Drawn once into its own cached layer and
+/// faded in and out by the compositor.
+pub fn draw_ring_halo(p: &Painter, t: &Theme, provider: ProviderId) {
+    bled(p, || {
+        let (cx, cy) = (RING_SIZE / 2.0, RING_SIZE / 2.0);
+        let peak = if t.dark { 0.30 } else { 0.24 };
+        let steps = 9;
+        for k in 0..steps {
+            let u = k as f32 / steps as f32;
+            let a = peak * (1.0 - u) * (1.0 - u);
+            p.ring(
+                cx,
+                cy,
+                21.2 + u * 3.0,
+                alpha(provider_color(provider), a),
+                0.45,
+                None,
+            );
+        }
+    });
+}
 
 /// One track of a ring: drawn when the limit exists, broken when it is missing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -434,7 +474,6 @@ pub struct StaticSpec {
     /// The provider reported that it cannot supply a reading.
     pub unavailable: bool,
     pub badge_clock: bool,
-    pub selected: bool,
     pub pinned: bool,
 }
 
@@ -465,6 +504,10 @@ fn radii() -> [f32; 2] {
 
 /// Static layer centered in a RING_SIZE square at the origin.
 pub fn draw_ring_static(p: &Painter, t: &Theme, logos: &Logos, spec: &StaticSpec) {
+    bled(p, || draw_ring_static_inner(p, t, logos, spec));
+}
+
+fn draw_ring_static_inner(p: &Painter, t: &Theme, logos: &Logos, spec: &StaticSpec) {
     let (cx, cy) = (RING_SIZE / 2.0, RING_SIZE / 2.0);
     let disc = alpha(
         t.surface,
@@ -513,16 +556,6 @@ pub fn draw_ring_static(p: &Painter, t: &Theme, logos: &Logos, spec: &StaticSpec
             t.text,
         );
     }
-    if spec.selected {
-        p.ring(
-            cx,
-            cy,
-            21.9,
-            alpha(provider_color(spec.provider), 0.9),
-            1.3,
-            None,
-        );
-    }
     if spec.pinned {
         p.circle(cx + 14.5, cy - 14.5, 6.5, provider_color(spec.provider));
         p.icon(
@@ -537,6 +570,10 @@ pub fn draw_ring_static(p: &Painter, t: &Theme, logos: &Logos, spec: &StaticSpec
 /// Arc layer: consumed arcs clockwise from 12 o'clock in the brand color, with
 /// a small red end-cap dot at or above the warning threshold (C4).
 pub fn draw_ring_arcs(p: &Painter, t: &Theme, spec: &ArcSpec) {
+    bled(p, || draw_ring_arcs_inner(p, t, spec));
+}
+
+fn draw_ring_arcs_inner(p: &Painter, t: &Theme, spec: &ArcSpec) {
     let (cx, cy) = (RING_SIZE / 2.0, RING_SIZE / 2.0);
     for (k, r) in radii().into_iter().enumerate() {
         let Some(f) = spec.values[k] else { continue };
