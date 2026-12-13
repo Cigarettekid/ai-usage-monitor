@@ -29,7 +29,7 @@ use windows_numerics::{Matrix3x2, Vector2};
 use crate::gfx::Gfx;
 use crate::logo::Logos;
 use crate::model::{self, Feed, Freshness, ProviderView};
-use crate::settings::WarnStyle;
+use crate::settings::{MarkerStyle, WarnStyle};
 
 // ---------------- theme ----------------
 
@@ -322,6 +322,20 @@ impl Painter<'_> {
         unsafe { self.dc.DrawEllipse(&e, &self.brush(c), sw, &st) }
     }
 
+    /// Straight line; `round` gives round caps, otherwise flat.
+    pub fn line(&self, a: (f32, f32), b: (f32, f32), c: D2D1_COLOR_F, sw: f32, round: bool) {
+        // SAFETY: drawing on an active target.
+        unsafe {
+            self.dc.DrawLine(
+                Vector2 { x: a.0, y: a.1 },
+                Vector2 { x: b.0, y: b.1 },
+                &self.brush(c),
+                sw,
+                &self.stroke(round, None),
+            )
+        }
+    }
+
     /// Clockwise arc from 12 o'clock covering `frac` of the circle.
     pub fn arc(&self, cx: f32, cy: f32, r: f32, frac: f32, c: D2D1_COLOR_F, sw: f32) {
         let frac = frac.clamp(0.0, 1.0);
@@ -487,6 +501,19 @@ pub struct ArcSpec {
     /// Badges sit in the arc layer, above the arcs, so an arc never covers them.
     pub badge_clock: bool,
     pub pinned: bool,
+    /// Displayed elapsed-cycle fractions (possibly mid-animation); `None` hides
+    /// the marker (no trusted cycle, awaiting a reset, or no limit).
+    pub marks: [Option<f32>; 2],
+    /// Marker looks drawn on top of each other: the outgoing style fading out and
+    /// the current style fading in while the style or visibility changes.
+    pub looks: [Option<MarkLook>; 2],
+}
+
+/// One marker style at an opacity (for the style crossfade).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MarkLook {
+    pub style: MarkerStyle,
+    pub alpha: f32,
 }
 
 pub fn monogram(p: ProviderId) -> &'static str {
@@ -577,6 +604,13 @@ fn draw_ring_arcs_inner(p: &Painter, t: &Theme, spec: &ArcSpec) {
             p.circle(ex, ey, STROKE * 0.5 + 0.2, t.danger);
         }
     }
+    // Elapsed markers above the arcs and end caps, below the badges.
+    for (k, r) in radii().into_iter().enumerate() {
+        let Some(f) = spec.marks[k] else { continue };
+        for look in spec.looks.iter().flatten() {
+            draw_marker(p, t, cx, cy, r, f, look.style, look.alpha, spec.muted[k]);
+        }
+    }
     // Badges last: always on top of the arcs.
     if spec.badge_clock {
         p.circle(cx + 14.5, cy + 14.5, 6.5, t.surface);
@@ -596,6 +630,55 @@ fn draw_ring_arcs_inner(p: &Painter, t: &Theme, spec: &ArcSpec) {
             rect(cx + 8.0, cy - 21.0, 13.0, 13.0),
             hex(0xFFFFFF, 1.0),
         );
+    }
+}
+
+/// How far a radial tick reaches past the stroke on each side. Kept below half
+/// the 1.8 DIP gap between the rings so two ticks at one angle never touch, and
+/// inside the 21 DIP disc so the hover halo margin is unaffected.
+const TICK_REACH: f32 = 0.8;
+
+/// One elapsed-cycle marker at `frac` of ring radius `r`, clockwise from 12
+/// o'clock. Every style is two-tone, a surface-colored outline under a line or
+/// dot in the text color, so it reads on the brand arc, on the empty track and
+/// on all three themes. Public for the Settings preview.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_marker(
+    p: &Painter,
+    t: &Theme,
+    cx: f32,
+    cy: f32,
+    r: f32,
+    frac: f32,
+    style: MarkerStyle,
+    opacity: f32,
+    muted: bool,
+) {
+    if opacity <= 0.001 {
+        return;
+    }
+    let a = -PI / 2.0 + frac.clamp(0.0, 1.0) * 2.0 * PI;
+    let (ux, uy) = (a.cos(), a.sin());
+    let at = |rad: f32| (cx + rad * ux, cy + rad * uy);
+    let edge = alpha(t.surface, opacity);
+    let ink = alpha(t.text, opacity * if muted { 0.55 } else { 1.0 });
+    let half = STROKE / 2.0;
+    match style {
+        MarkerStyle::Tick => {
+            let (r0, r1) = (r - half - TICK_REACH, r + half + TICK_REACH);
+            p.line(at(r0 - 0.2), at(r1 + 0.2), edge, 3.0, false);
+            p.line(at(r0), at(r1), ink, 1.3, false);
+        }
+        MarkerStyle::Dot => {
+            let (x, y) = at(r);
+            p.circle(x, y, half + 0.7, edge);
+            p.circle(x, y, half - 0.3, ink);
+        }
+        MarkerStyle::Cutout => {
+            // A notch in the stroke only (nothing beyond it), with a hairline.
+            p.line(at(r - half - 0.1), at(r + half + 0.1), edge, 3.0, false);
+            p.line(at(r - half + 0.4), at(r + half - 0.4), ink, 1.1, false);
+        }
     }
 }
 
@@ -659,6 +742,9 @@ pub struct PopupSpec<'a> {
     /// Displayed bar fractions for the five-hour and weekly rows while their rings
     /// animate (bars stay in step with the arcs); `None` draws the reading itself.
     pub bars: [Option<f32>; 2],
+    /// Displayed elapsed-tick fractions while the ring markers animate; `None`
+    /// draws the true elapsed position.
+    pub ticks: [Option<f32>; 2],
     pub warn_at: f64,
     pub warn_style: WarnStyle,
     /// Refresh cadence for the footer, e.g. "every 5 min" or "manual only".
@@ -822,9 +908,10 @@ fn layout(ctx: Option<(&Painter, &Theme, &Logos)>, spec: &PopupSpec) -> f32 {
                     );
                     p.fill_round(rect(x0, y, fw.max(6.0), 6.0), 3.0, c);
                 }
-                if let Some(e) = r.elapsed {
+                let tick = spec.ticks.get(ri).copied().flatten();
+                if let Some(e) = r.elapsed.map(|e| tick.unwrap_or(e as f32 / 100.0)) {
                     // Two-tone elapsed tick extending above and below the bar.
-                    let tx = x0 + inner_w * (e as f32 / 100.0);
+                    let tx = x0 + inner_w * e.clamp(0.0, 1.0);
                     p.fill_round(rect(tx - 2.0, y - 5.0, 4.0, 16.0), 2.0, t.surface);
                     p.fill_round(rect(tx - 1.0, y - 4.0, 2.0, 14.0), 1.0, t.text);
                 }

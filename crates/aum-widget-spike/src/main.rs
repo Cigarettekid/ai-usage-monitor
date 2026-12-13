@@ -75,10 +75,10 @@ use crate::motion::{
     POPUP_SHIFT_DIP, RING_HOVER_SCALE, Tween, progress_duration, t,
 };
 use crate::paint::{
-    ArcSpec, Painter, PopupSpec, RING_BLEED, RING_GAP, RING_LAYER, RING_SIZE, StaticSpec, Theme,
-    ThemeKind, Track,
+    ArcSpec, MarkLook, Painter, PopupSpec, RING_BLEED, RING_GAP, RING_LAYER, RING_SIZE, StaticSpec,
+    Theme, ThemeKind, Track,
 };
-use crate::settings::{Interval, PRESETS, Settings, WarnStyle, clamp_minutes};
+use crate::settings::{Interval, MarkerStyle, PRESETS, Settings, WarnStyle, clamp_minutes};
 
 const WM_APP_DATA: u32 = WM_APP + 1;
 const WM_APP_FRAME: u32 = WM_APP + 2;
@@ -164,6 +164,11 @@ struct RingVis {
     arc_key: Option<ArcKey>,
     /// Displayed consumed fractions (outer = five hours, inner = weekly).
     arcs: [Tween; 2],
+    /// Displayed elapsed-cycle fractions of the markers, in step with `arcs`.
+    marks: [Tween; 2],
+    /// End of the current zero-to-target sweep; a repeated manual refresh
+    /// before then lets the running sweep continue instead of restarting it.
+    sweep_end: Instant,
     hover: Tween,
     /// The launch sweep ran for this provider (once per process or addition).
     revealed: bool,
@@ -229,6 +234,7 @@ struct Snap {
 enum DemoStep {
     Bump(ProviderId, f64),
     Restore,
+    Refresh(ProviderId),
 }
 
 #[derive(Default)]
@@ -284,6 +290,10 @@ struct App {
     pump_running: Arc<AtomicBool>,
     frame_pending: Arc<AtomicBool>,
     started: Instant,
+    /// Marker style crossfade: the outgoing look (`None` = markers off) fades
+    /// out while the current one fades in as `marker_mix` runs 0 → 1.
+    marker_prev: Option<MarkerStyle>,
+    marker_mix: Tween,
     /// Measurement aid (`--log-frames FILE`): frames and duration per pump run.
     frame_log: Option<(std::path::PathBuf, Instant, u32)>,
 }
@@ -371,6 +381,20 @@ fn main() {
                 }
                 a.show_popup(i);
             }
+        });
+    }
+    // Review aid: marker style for this run only (`--marker tick|dot|cutout|off`),
+    // never saved.
+    if let Some(m) = arg("--marker") {
+        with_app(|a| {
+            a.settings.show_markers = m != "off";
+            if let Some(st) = MarkerStyle::ALL
+                .into_iter()
+                .find(|s| s.label().to_lowercase().contains(m.as_str()))
+            {
+                a.settings.marker_style = st;
+            }
+            a.render_rings();
         });
     }
     if let Some(path) = arg("--log-frames") {
@@ -603,6 +627,8 @@ fn new_ring_vis(dev: &IDCompositionDevice, parent: &IDCompositionVisual) -> Opti
             stat_key: None,
             arc_key: None,
             arcs: [Tween::settled(0.0), Tween::settled(0.0)],
+            marks: [Tween::settled(0.0), Tween::settled(0.0)],
+            sweep_end: Instant::now(),
             hover: Tween::settled(1.0),
             revealed: false,
             y_px: 0.0,
@@ -800,6 +826,8 @@ fn create_app(
         pump_running: Arc::new(AtomicBool::new(false)),
         frame_pending: Arc::new(AtomicBool::new(false)),
         started: Instant::now(),
+        marker_prev: None,
+        marker_mix: Tween::settled(1.0),
         frame_log: None,
     };
     APP.with(|a| *a.borrow_mut() = Some(app));
@@ -809,6 +837,7 @@ fn create_app(
         app.launch_all();
         app.render_rings();
         app.schedule_expiry();
+        app.schedule_minute();
         app.update_tray();
     });
     // SAFETY: show without activation.
@@ -923,6 +952,47 @@ fn confirmed_reset(
     }
 }
 
+/// Trusted elapsed-cycle fraction for one window at `now`, or `None` when the
+/// marker must be hidden: no such window, no fixed cycle (rolling or unknown),
+/// or the expected reset has passed without a fresh reading.
+fn mark_target(
+    o: Option<&aum_domain::Observation>,
+    kind: &WindowKind,
+    now: UtcMillis,
+) -> Option<f32> {
+    let w = o?.window(kind)?;
+    if matches!(
+        w.reset_state(now),
+        aum_domain::ResetState::AwaitingConfirmation
+    ) {
+        return None;
+    }
+    w.elapsed_percent(now)
+        .map(|e| (e / 100.0).clamp(0.0, 1.0) as f32)
+}
+
+/// A zero-to-`to` sweep on `base`'s clock (start, delay, duration, curve), or
+/// the end state at once when motion is off.
+fn swept(base: Tween, to: f32, animate: bool) -> Tween {
+    if animate {
+        Tween {
+            from: 0.0,
+            to,
+            ..base
+        }
+    } else {
+        Tween::settled(to)
+    }
+}
+
+/// Marker moves smaller than this (fraction of a turn, about 0.7°) are not
+/// redrawn on the minute tick: below a pixel at every supported size.
+const MARK_STEP: f32 = 0.002;
+/// Minute-tick moves smaller than this (about 1.8°, roughly half a DIP on the
+/// outer ring) are applied in one redraw; larger ones, such as after sleep or
+/// a hidden period, glide from where the marker is.
+const MARK_GLIDE: f32 = 0.005;
+
 // ---------------- app behavior ----------------
 
 impl App {
@@ -1036,6 +1106,13 @@ impl App {
         [f(&WindowKind::FiveHour), f(&WindowKind::Weekly)]
     }
 
+    /// Elapsed-cycle fractions (outer = five hours, inner = weekly).
+    fn mark_targets(&self, i: usize) -> [Option<f32>; 2] {
+        let o = self.providers[i].observation();
+        let now = self.now();
+        [WindowKind::FiveHour, WindowKind::Weekly].map(|k| mark_target(o, &k, now))
+    }
+
     fn save_settings(&self) {
         if self.persist {
             self.settings.save();
@@ -1123,6 +1200,7 @@ impl App {
         let r = &mut self.rings[i];
         r.revealed = false;
         r.arcs = [Tween::settled(0.0), Tween::settled(0.0)];
+        r.marks = [Tween::settled(0.0), Tween::settled(0.0)];
         // SAFETY: compositor animations on our visuals.
         unsafe {
             if mode.any() {
@@ -1152,17 +1230,23 @@ impl App {
         if target.iter().all(Option::is_none) {
             return; // no reading yet: tracks only, never a fake 0%
         }
+        let marks = self.mark_targets(i);
         let mode = self.mode();
         let r = &mut self.rings[i];
         r.revealed = true;
-        for (k, slot) in r.arcs.iter_mut().enumerate() {
-            let to = target[k].unwrap_or(0.0);
-            *slot = if mode.any() {
-                Tween::with(0.0, to, mode.dur(t::LAUNCH), EASE_OUT).delayed(delay)
-            } else {
-                Tween::settled(to)
-            };
+        // One clock for all four elements: both arcs sweep from zero and both
+        // markers from 12 o'clock with the same start, delay, duration and curve,
+        // so they arrive together however different their targets are.
+        let base = Tween::with(0.0, 0.0, mode.dur(t::LAUNCH), EASE_OUT).delayed(delay);
+        for k in 0..2 {
+            r.arcs[k] = swept(base, target[k].unwrap_or(0.0), mode.any());
+            r.marks[k] = swept(base, marks[k].unwrap_or(0.0), mode.any());
         }
+        r.sweep_end = if mode.any() {
+            base.start + base.delay + base.dur
+        } else {
+            base.start // settled at once: nothing to wait for
+        };
         if mode.any() {
             self.ensure_pump();
         }
@@ -1268,8 +1352,11 @@ impl App {
             ProviderId::Claude => self.refresh_claude(),
             ProviderId::Codex => self.refresh_codex_now(),
         }
+        // A repeated refresh while this ring is still sweeping lets that sweep
+        // finish (new data retargets it); nothing restarts or queues.
         if let Some(i) = self.index(p)
             && !self.hidden_fullscreen
+            && Instant::now() >= self.rings[i].sweep_end
         {
             self.launch(i, Duration::ZERO);
         }
@@ -1299,6 +1386,7 @@ impl App {
             self.show_popup(i);
         }
         self.schedule_expiry();
+        self.schedule_minute();
         self.update_tray();
     }
 
@@ -1314,8 +1402,13 @@ impl App {
             return;
         }
         let target = self.targets(i);
+        let marks = self.mark_targets(i);
         let new = self.providers[i].observation().cloned();
         let kinds = [WindowKind::FiveHour, WindowKind::Weekly];
+        let now = self.now();
+        // One instant for every retarget below, so a reset's arc and marker
+        // share their start as well as their duration and curve.
+        let at = Instant::now();
         let mut moving = false;
         for k in 0..2 {
             let reset = confirmed_reset(old, new.as_ref(), &kinds[k]);
@@ -1326,9 +1419,28 @@ impl App {
                     let (d, c) = if reset {
                         (t::RESET, EASE_IN_OUT)
                     } else {
-                        (progress_duration((v - a.value()) * 100.0), EASE_OUT)
+                        (progress_duration((v - a.value_at(at)) * 100.0), EASE_OUT)
                     };
-                    a.retarget(v, mode.dur(d), c);
+                    a.retarget_at(at, v, mode.dur(d), c);
+                    moving |= mode.any();
+                }
+                Some(_) => {}
+            }
+            // Markers move to a new cycle position only on a confirmed reset (in
+            // step with the arc) or as time passes within the same cycle. One that
+            // reappears without a confirmed reset is placed, never swept.
+            let was_shown = mark_target(old, &kinds[k], now).is_some();
+            let m = &mut self.rings[i].marks[k];
+            match marks[k] {
+                None => {}
+                Some(v) if reset => {
+                    m.retarget_at(at, v, mode.dur(t::RESET), EASE_IN_OUT);
+                    moving |= mode.any();
+                }
+                Some(v) if !was_shown => *m = Tween::settled(v),
+                Some(v) if (m.to - v).abs() >= MARK_STEP => {
+                    let d = progress_duration((v - m.value_at(at)) * 100.0);
+                    m.retarget_at(at, v, mode.dur(d), EASE_OUT);
                     moving |= mode.any();
                 }
                 Some(_) => {}
@@ -1376,7 +1488,19 @@ impl App {
         let target = self.targets(i);
         let stale = model::freshness(v, now) == model::Freshness::Stale;
         let shown = &self.rings[i].arcs;
+        let marks = self.mark_targets(i);
+        let shown_marks = &self.rings[i].marks;
         let kinds = [WindowKind::FiveHour, WindowKind::Weekly];
+        let mix = self.marker_mix.value_at(at).clamp(0.0, 1.0);
+        let cur = self
+            .settings
+            .show_markers
+            .then_some(self.settings.marker_style);
+        let look = |style: Option<MarkerStyle>, alpha: f32| {
+            style
+                .filter(|_| alpha > 0.001)
+                .map(|style| MarkLook { style, alpha })
+        };
         ArcSpec {
             provider: v.provider,
             values: [0, 1].map(|k| target[k].map(|_| shown[k].value_at(at))),
@@ -1388,6 +1512,12 @@ impl App {
             style: self.settings.warn_style,
             badge_clock: stale || kinds.iter().any(|k| self.awaiting(i, k, now)),
             pinned: self.pinned == Some(i),
+            marks: [0, 1].map(|k| {
+                marks[k]
+                    .filter(|_| target[k].is_some())
+                    .map(|_| shown_marks[k].value_at(at))
+            }),
+            looks: [look(self.marker_prev, 1.0 - mix), look(cur, mix)],
         }
     }
 
@@ -1549,7 +1679,8 @@ impl App {
     fn animating(&self, at: Instant) -> bool {
         self.rings
             .iter()
-            .any(|r| r.arcs.iter().any(|t| t.running_at(at)))
+            .any(|r| r.arcs.iter().chain(&r.marks).any(|t| t.running_at(at)))
+            || self.marker_mix.running_at(at)
             || self.popup.glide.is_some()
             || self.snap.is_some()
     }
@@ -1565,7 +1696,8 @@ impl App {
         if let (PopState::Shown, Some(i)) = (self.popup.state, self.popup.provider)
             && i < self.rings.len()
         {
-            let moving = self.rings[i].arcs.iter().any(|t| t.running_at(at));
+            let r = &self.rings[i];
+            let moving = r.arcs.iter().chain(&r.marks).any(|t| t.running_at(at));
             if moving || self.popup.bars_live {
                 self.popup.bars_live = moving;
                 self.render_popup_content(i);
@@ -1630,10 +1762,11 @@ impl App {
     /// Explicit stop: every animation jumps to its end state and frames cease.
     fn stop_all_motion(&mut self) {
         for r in self.rings.iter_mut() {
-            for a in r.arcs.iter_mut() {
+            for a in r.arcs.iter_mut().chain(r.marks.iter_mut()) {
                 a.finish();
             }
         }
+        self.marker_mix.finish();
         if self.popup.glide.take().is_some() {
             self.popup.rect = self.popup.target;
             self.place_popup_window();
@@ -1779,6 +1912,7 @@ impl App {
             now: self.now(),
             pinned: self.pinned == Some(i),
             bars: [None, None],
+            ticks: [None, None],
             warn_at: self.settings.warn_at,
             warn_style: self.settings.warn_style,
             every: &every,
@@ -1910,7 +2044,7 @@ impl App {
         let h_px = self.popup_height_px(i);
         let w_px = self.popup.target.right - self.popup.target.left;
         let at = Instant::now();
-        let bars = self.bar_values(i, at);
+        let (bars, ticks) = self.bar_values(i, at);
         let every = self.popup_every(i);
         let reuse =
             matches!(&self.popup.content_surface, Some((_, w, h)) if *w == w_px && *h == h_px);
@@ -1925,6 +2059,7 @@ impl App {
             now: self.now(),
             pinned: self.pinned == Some(i),
             bars,
+            ticks,
             warn_at: self.settings.warn_at,
             warn_style: self.settings.warn_style,
             every: &every,
@@ -1940,11 +2075,12 @@ impl App {
         self.popup.content_surface = Some((surf, w_px, h_px));
     }
 
-    /// Animated bar fractions in popup row order (five hours, then weekly).
-    fn bar_values(&self, i: usize, at: Instant) -> [Option<f32>; 2] {
-        let mut out = [None, None];
+    /// Animated bar fractions and elapsed ticks in popup row order (five hours,
+    /// then weekly), `None` where the ring is at rest.
+    fn bar_values(&self, i: usize, at: Instant) -> ([Option<f32>; 2], [Option<f32>; 2]) {
+        let (mut bars, mut ticks) = ([None, None], [None, None]);
         let Some(o) = self.providers[i].observation() else {
-            return out;
+            return (bars, ticks);
         };
         let mut row = 0;
         for (k, kind) in [WindowKind::FiveHour, WindowKind::Weekly]
@@ -1952,14 +2088,17 @@ impl App {
             .enumerate()
         {
             if o.window(kind).is_some() {
-                let a = &self.rings[i].arcs[k];
+                let (a, m) = (&self.rings[i].arcs[k], &self.rings[i].marks[k]);
                 if a.running_at(at) {
-                    out[row] = Some(a.value_at(at));
+                    bars[row] = Some(a.value_at(at));
+                }
+                if m.running_at(at) {
+                    ticks[row] = Some(m.value_at(at));
                 }
                 row += 1;
             }
         }
-        out
+        (bars, ticks)
     }
 
     fn show_popup(&mut self, i: usize) {
@@ -2220,13 +2359,114 @@ impl App {
         }
     }
 
-    /// Visible minute labels update on minute boundaries only while details are open.
+    /// The one minute-boundary wake: it updates visible minute labels while
+    /// details are open and moves elapsed markers while any is on screen. No
+    /// timer runs when neither applies (hidden widget, markers off or none shown).
     fn schedule_minute(&self) {
-        let ms = 60_000 - (self.now().0.rem_euclid(60_000)) as u32 + 50;
         // SAFETY: timer on our window.
         unsafe {
-            SetTimer(Some(self.ring_hwnd), T_MINUTE, ms, None);
+            if self.minute_needed() {
+                let ms = 60_000 - (self.now().0.rem_euclid(60_000)) as u32 + 50;
+                SetTimer(Some(self.ring_hwnd), T_MINUTE, ms, None);
+            } else {
+                let _ = KillTimer(Some(self.ring_hwnd), T_MINUTE);
+            }
         }
+    }
+
+    fn popup_open(&self) -> Option<usize> {
+        match (self.popup.state, self.popup.provider) {
+            (PopState::Shown, Some(i)) => Some(i),
+            _ => None,
+        }
+    }
+
+    fn widget_shown(&self) -> bool {
+        !self.hidden_fullscreen && !self.manual_hidden
+    }
+
+    fn markers_shown(&self) -> bool {
+        self.settings.show_markers
+            && self.widget_shown()
+            && (0..self.rings.len()).any(|i| self.mark_targets(i).iter().any(Option::is_some))
+    }
+
+    fn minute_needed(&self) -> bool {
+        self.popup_open().is_some() || self.markers_shown()
+    }
+
+    fn on_minute(&mut self) {
+        if self.widget_shown() {
+            self.tick_marks();
+        }
+        if let Some(i) = self.popup_open() {
+            self.show_popup(i);
+        }
+        self.schedule_minute();
+    }
+
+    /// Moves markers to where time has carried them. Only markers whose drawn
+    /// position changes are touched; a marker never rotates continuously.
+    /// `glide` false places them (fullscreen exit, showing the widget again).
+    fn tick_marks_with(&mut self, glide: bool) {
+        let mode = self.mode();
+        let at = Instant::now();
+        let mut moving = false;
+        for i in 0..self.rings.len() {
+            let marks = self.mark_targets(i);
+            for (k, m) in self.rings[i].marks.iter_mut().enumerate() {
+                let Some(v) = marks[k] else { continue };
+                if m.running_at(at) || (m.to - v).abs() < MARK_STEP {
+                    continue; // a sweep in flight already ends at the right place
+                }
+                if glide && mode.any() && (m.to - v).abs() >= MARK_GLIDE {
+                    let d = progress_duration((v - m.value_at(at)) * 100.0);
+                    m.retarget_at(at, v, mode.dur(d), EASE_OUT);
+                    moving = true;
+                } else {
+                    *m = Tween::settled(v);
+                }
+            }
+        }
+        if moving {
+            self.ensure_pump();
+        }
+        self.render_rings();
+    }
+
+    fn tick_marks(&mut self) {
+        self.tick_marks_with(true);
+    }
+
+    /// Marker style or visibility change: a short crossfade between the two
+    /// looks in the arc layer. Positions and arcs are untouched.
+    fn set_markers(&mut self, show: bool, style: MarkerStyle) {
+        let mode = self.mode();
+        let old = self
+            .settings
+            .show_markers
+            .then_some(self.settings.marker_style);
+        let new = show.then_some(style);
+        if old == new {
+            return;
+        }
+        self.settings.show_markers = show;
+        self.settings.marker_style = style;
+        self.save_settings();
+        self.marker_prev = old;
+        self.marker_mix = Tween::with(0.0, 1.0, mode.dur(t::NORMAL), EASE_IN_OUT);
+        if new.is_some() {
+            // Returning markers start where time has put them, not where they
+            // were when hidden.
+            self.tick_marks_with(false);
+        }
+        if mode.any() {
+            self.ensure_pump();
+        } else {
+            self.marker_mix.finish();
+        }
+        self.render_rings();
+        self.schedule_minute();
     }
 
     /// One wake at the earliest upcoming reset so rings switch to "awaiting".
@@ -2617,7 +2857,9 @@ impl App {
                 let _ = dev.Commit();
                 let _ = ShowWindow(self.ring_hwnd, SW_SHOWNOACTIVATE);
             }
-            self.render_rings();
+            // Markers resume at the current time without any sweep.
+            self.tick_marks_with(false);
+            self.schedule_minute();
             if let Some(p) = self.pinned {
                 self.show_popup(p);
             }
@@ -2712,6 +2954,7 @@ impl App {
             match step {
                 DemoStep::Bump(p, delta) => self.demo_bump(p, |u| u + delta),
                 DemoStep::Restore => self.set_fullscreen(false),
+                DemoStep::Refresh(p) => self.refresh_ring(p),
             }
         }
         self.arm_demo();
@@ -2810,6 +3053,49 @@ impl App {
             Scenario::Fullscreen => {
                 self.set_fullscreen(true);
                 self.demo_queue(Duration::from_millis(1500), DemoStep::Restore);
+            }
+            // Arcs from zero and markers from 12 o'clock, this ring only.
+            Scenario::RefreshOne => self.refresh_ring(ProviderId::Codex),
+            // Clicks during a sweep let it finish; a reading mid-sweep retargets it.
+            Scenario::RapidRefresh => {
+                self.refresh_ring(ProviderId::Codex);
+                self.demo_queue(
+                    Duration::from_millis(150),
+                    DemoStep::Refresh(ProviderId::Codex),
+                );
+                self.demo_queue(
+                    Duration::from_millis(250),
+                    DemoStep::Bump(ProviderId::Codex, -10.0),
+                );
+                self.demo_queue(
+                    Duration::from_millis(320),
+                    DemoStep::Refresh(ProviderId::Codex),
+                );
+            }
+            Scenario::MarkerCycle => {
+                let st = &self.settings;
+                let next = if !st.show_markers {
+                    st.marker_style
+                } else {
+                    let all = MarkerStyle::ALL;
+                    let k = all.iter().position(|m| *m == st.marker_style).unwrap_or(0);
+                    all[(k + 1) % all.len()]
+                };
+                self.set_markers(true, next);
+            }
+            // Simulates 40 minutes passing: every cycle started 40 min earlier.
+            // Five-hour markers glide; weekly ones move about 1.4° in one redraw.
+            Scenario::TimePasses => {
+                for v in self.providers.iter_mut() {
+                    if let Feed::Ready(o) = &mut v.feed {
+                        for w in o.windows.iter_mut() {
+                            w.resets_at = w.resets_at.map(|t| t.minus(Millis(40 * 60_000)));
+                        }
+                    }
+                }
+                self.tick_marks();
+                self.refresh_open_popup();
+                self.schedule_expiry();
             }
         }
     }
@@ -3025,6 +3311,19 @@ impl App {
         if k == ThemeKind::Glass && !self.popup.glass_ok {
             rows.push(Row::Note("Glass unavailable here · tinted fallback".into()));
         }
+        rows.push(Self::toggle(
+            '\u{E916}',
+            "Show elapsed-time markers",
+            Action::ToggleMarkers,
+            st.show_markers,
+        ));
+        rows.push(Row::Markers {
+            options: MarkerStyle::ALL
+                .into_iter()
+                .map(|m| (m, Action::Marker(m), st.marker_style == m))
+                .collect(),
+            enabled: st.show_markers,
+        });
         rows.push(Row::Label("Motion".into()));
         rows.push(Row::Segmented {
             options: [
@@ -3427,6 +3726,10 @@ impl App {
                 self.settings.edge_snap = !self.settings.edge_snap;
                 self.save_settings();
             }
+            Action::ToggleMarkers => {
+                self.set_markers(!self.settings.show_markers, self.settings.marker_style)
+            }
+            Action::Marker(m) => self.set_markers(true, m),
             Action::ToggleFollowWindows => {
                 self.settings.follow_windows = !self.settings.follow_windows;
                 self.save_settings();
@@ -3631,17 +3934,12 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                     a.on_grace_expired();
                 }
                 T_HIDE_DONE => a.finish_hide(),
-                T_MINUTE => {
-                    if let (PopState::Shown, Some(i)) = (a.popup.state, a.popup.provider) {
-                        a.show_popup(i);
-                    } else {
-                        kill(hwnd, T_MINUTE);
-                    }
-                }
+                T_MINUTE => a.on_minute(),
                 T_EXPIRY => {
                     a.render_rings();
                     a.refresh_open_popup();
                     a.schedule_expiry();
+                    a.schedule_minute();
                 }
                 T_LAYOUT_DONE => a.finish_reflow(),
                 T_GHOSTS => a.cleanup_ghosts(),
@@ -3926,6 +4224,68 @@ mod interaction_tests {
     }
 
     #[test]
+    fn markers_hide_without_a_trusted_cycle() {
+        let now = UtcMillis(1_797_100_000_000);
+        let views = model::demo(now);
+        let o = views[1].observation().unwrap().clone();
+        let five = WindowKind::FiveHour;
+        // Codex demo: five hours resets in 210 of 300 min, so 30% elapsed.
+        let f = mark_target(Some(&o), &five, now).unwrap();
+        assert!((f - 0.30).abs() < 1e-3, "{f}");
+        let weekly = mark_target(Some(&o), &WindowKind::Weekly, now).unwrap();
+        assert!(weekly > 0.5 && (weekly - f).abs() > 0.1);
+        // No reading, no such window, rolling or unknown cycle: hidden.
+        assert_eq!(mark_target(None, &five, now), None);
+        assert_eq!(
+            mark_target(Some(&o), &WindowKind::Other("x".into()), now),
+            None
+        );
+        for sem in [
+            aum_domain::CycleSemantics::Rolling,
+            aum_domain::CycleSemantics::Unknown,
+        ] {
+            let mut r = o.clone();
+            r.windows[0].semantics = sem;
+            assert_eq!(mark_target(Some(&r), &five, now), None, "{sem:?}");
+        }
+        // Expected reset passed with no fresh reading: hidden, never wrapped to 0.
+        let later = now.plus(Millis(4 * 3_600_000));
+        assert_eq!(mark_target(Some(&o), &five, later), None);
+    }
+
+    #[test]
+    fn sweeps_share_one_clock_and_arrive_together() {
+        let base = Tween::with(0.0, 0.0, Duration::from_millis(650), motion::EASE_OUT)
+            .delayed(Duration::from_millis(80));
+        let parts = [0.80, 0.19, 0.30, 0.71].map(|to| swept(base, to, true));
+        let t0 = base.start;
+        for ms in (0..=800).step_by(25) {
+            let at = t0 + Duration::from_millis(ms);
+            let p: Vec<f32> = parts.iter().map(|t| t.value_at(at) / t.to).collect();
+            // Same normalized progress at every instant.
+            assert!(p.iter().all(|v| (v - p[0]).abs() < 1e-5), "{ms} ms: {p:?}");
+            // Markers start at 12 o'clock with the arcs at zero.
+            if ms <= 80 {
+                assert!(parts.iter().all(|t| t.value_at(at) == 0.0));
+            }
+        }
+        let end = t0 + Duration::from_millis(730);
+        assert!(
+            parts
+                .iter()
+                .all(|t| !t.running_at(end) && t.value_at(end) == t.to)
+        );
+        assert!(
+            parts
+                .iter()
+                .all(|t| t.running_at(end - Duration::from_millis(1)))
+        );
+        // No motion: the end state at once.
+        assert!(!swept(base, 0.5, false).running());
+        assert_eq!(swept(base, 0.5, false).value(), 0.5);
+    }
+
+    #[test]
     fn only_a_new_cycle_with_lower_usage_is_a_confirmed_reset() {
         let now = UtcMillis(1_797_100_000_000);
         let views = model::demo(now);
@@ -4138,6 +4498,117 @@ mod interaction_tests {
             assert_eq!(a.popup.state, PopState::Hidden);
             // Settled: no frame pump.
             assert!(!a.animating(Instant::now()));
+        })
+        .unwrap();
+        // Elapsed markers (I-004e).
+        with_app(|a| {
+            a.settings.motion = MotionMode::Full;
+            a.demo = Some(Demo {
+                override_system: true,
+                ..Demo::default()
+            });
+            // Default style is visible on both rings of both providers.
+            for i in 0..2 {
+                let spec = a.arc_spec(i, Instant::now());
+                assert!(spec.marks.iter().all(Option::is_some));
+                assert_eq!(spec.looks[1].map(|l| l.style), Some(MarkerStyle::Tick));
+            }
+            assert!(a.minute_needed(), "markers keep the minute wake");
+            // Manual refresh: this ring's arcs and markers sweep on one clock;
+            // the other provider's ring does not move.
+            let codex = a.index(ProviderId::Codex).unwrap();
+            let other = 1 - codex;
+            let still = a.rings[other].arcs.map(|t| t.to);
+            a.refresh_ring(ProviderId::Codex);
+            let r = &a.rings[codex];
+            let end = r.sweep_end;
+            for t in r.arcs.iter().chain(&r.marks) {
+                assert_eq!(
+                    (t.start, t.delay, t.dur),
+                    (r.arcs[0].start, r.arcs[0].delay, r.arcs[0].dur)
+                );
+                assert_eq!(t.from, 0.0);
+            }
+            assert_ne!(r.marks[0].to, r.marks[1].to, "different target angles");
+            assert!(
+                !a.rings[other]
+                    .arcs
+                    .iter()
+                    .chain(&a.rings[other].marks)
+                    .any(|t| t.running())
+            );
+            assert_eq!(still, a.rings[other].arcs.map(|t| t.to));
+            // A repeated refresh mid-sweep neither restarts nor queues.
+            a.refresh_ring(ProviderId::Codex);
+            assert_eq!(a.rings[codex].sweep_end, end);
+            // Hover, details and theme changes leave markers where they are.
+            let marks = a.rings[codex].marks.map(|t| (t.start, t.to));
+            a.set_hover(Some(codex));
+            a.on_intent();
+            a.set_hover(None);
+            a.set_theme(ThemeKind::Light);
+            a.set_theme(ThemeKind::Glass);
+            a.set_theme(ThemeKind::Dark);
+            assert_eq!(marks, a.rings[codex].marks.map(|t| (t.start, t.to)));
+            a.demo_stop();
+            assert!(!a.animating(Instant::now()));
+            // Style change crossfades between the two looks, then settles.
+            a.perform(Action::Marker(MarkerStyle::Dot));
+            assert_eq!(a.settings.marker_style, MarkerStyle::Dot);
+            assert!(a.marker_mix.running());
+            let mid = a.marker_mix.start + a.marker_mix.dur / 2;
+            let looks = a.arc_spec(0, mid).looks;
+            assert_eq!(looks[0].map(|l| l.style), Some(MarkerStyle::Tick));
+            assert_eq!(looks[1].map(|l| l.style), Some(MarkerStyle::Dot));
+            a.demo_stop();
+            let looks = a.arc_spec(0, Instant::now()).looks;
+            assert_eq!(looks[0], None);
+            assert_eq!(
+                looks[1].map(|l| (l.style, l.alpha)),
+                Some((MarkerStyle::Dot, 1.0))
+            );
+            // Switched off: no marker drawn and no minute wake for markers.
+            a.perform(Action::ToggleMarkers);
+            a.demo_stop();
+            assert!(
+                a.arc_spec(0, Instant::now())
+                    .looks
+                    .iter()
+                    .all(Option::is_none)
+            );
+            assert!(!a.markers_shown());
+            a.perform(Action::ToggleMarkers);
+            a.demo_stop();
+            // Time passing glides the five-hour marker; the weekly one moves
+            // about 1.4° and is placed in one redraw, without a glide.
+            let before = a.rings[codex].marks.map(|t| t.to);
+            a.run_scenario(Scenario::TimePasses);
+            let after = a.rings[codex].marks.map(|t| t.to);
+            assert!(after[0] > before[0] + 0.1);
+            assert!(a.rings[codex].marks[0].running(), "glides from where it is");
+            assert!(after[1] > before[1] && after[1] - before[1] < MARK_GLIDE);
+            assert!(!a.rings[codex].marks[1].running());
+            a.demo_stop();
+            // Fullscreen exit restores current positions without a sweep.
+            a.set_fullscreen(true);
+            a.set_fullscreen(false);
+            assert!(
+                !a.rings
+                    .iter()
+                    .any(|r| r.arcs.iter().chain(&r.marks).any(|t| t.running()))
+            );
+            // An expected reset with no new reading hides that marker.
+            a.run_scenario(Scenario::ExpectedReset);
+            let claude = a.index(ProviderId::Claude).unwrap();
+            assert_eq!(a.arc_spec(claude, Instant::now()).marks[0], None);
+            // A confirmed reset moves the marker with the arc, on one clock.
+            a.run_scenario(Scenario::ConfirmedReset);
+            let r = &a.rings[claude];
+            assert!(r.marks[0].running() && r.arcs[0].running());
+            assert_eq!(r.marks[0].start, r.arcs[0].start);
+            assert_eq!(r.marks[0].dur, r.arcs[0].dur);
+            assert!(r.marks[0].to < 0.01, "new cycle starts near 12 o'clock");
+            a.demo_stop();
             a.perform(Action::Quit);
         })
         .unwrap();

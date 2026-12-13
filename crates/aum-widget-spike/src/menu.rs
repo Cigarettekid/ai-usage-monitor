@@ -2,8 +2,9 @@
 //! Model, layout, hit testing and drawing; the window lives in main.rs.
 
 use crate::paint::{
-    Painter, Rect, TextStyle, Theme, ThemeKind, alpha, draw_panel, rect, shadow_margin,
+    Painter, Rect, TextStyle, Theme, ThemeKind, alpha, draw_marker, draw_panel, rect, shadow_margin,
 };
+use crate::settings::MarkerStyle;
 
 pub const MENU_W: f32 = 304.0;
 /// The ring's right-click quick menu is narrower.
@@ -22,6 +23,8 @@ const SEG_H: f32 = 44.0;
 const SEP_H: f32 = 9.0;
 const NOTE_H: f32 = 24.0;
 const LABEL_H: f32 = 26.0;
+/// Marker style picker: a small ring preview above each label.
+const PICK_H: f32 = 74.0;
 const RADIUS: f32 = 12.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,10 +49,14 @@ pub enum Scenario {
     RemoveAdd,
     Theme,
     Fullscreen,
+    RefreshOne,
+    RapidRefresh,
+    MarkerCycle,
+    TimePasses,
 }
 
 impl Scenario {
-    pub const ALL: [Scenario; 10] = [
+    pub const ALL: [Scenario; 14] = [
         Scenario::Launch,
         Scenario::SmallUpdate,
         Scenario::LargeUpdate,
@@ -60,6 +67,10 @@ impl Scenario {
         Scenario::RemoveAdd,
         Scenario::Theme,
         Scenario::Fullscreen,
+        Scenario::RefreshOne,
+        Scenario::RapidRefresh,
+        Scenario::MarkerCycle,
+        Scenario::TimePasses,
     ];
     pub fn label(self) -> &'static str {
         match self {
@@ -73,6 +84,10 @@ impl Scenario {
             Scenario::RemoveAdd => "Remove or add a provider",
             Scenario::Theme => "Next theme (crossfade)",
             Scenario::Fullscreen => "Fullscreen hide and restore",
+            Scenario::RefreshOne => "Manual refresh of one ring",
+            Scenario::RapidRefresh => "Rapid repeated refresh",
+            Scenario::MarkerCycle => "Next elapsed marker style",
+            Scenario::TimePasses => "Time passes (markers move)",
         }
     }
 }
@@ -100,6 +115,8 @@ pub enum Action {
     ToggleSnap,
     ToggleLowResource,
     ToggleFollowWindows,
+    ToggleMarkers,
+    Marker(MarkerStyle),
     Demo(Scenario),
     DemoReplay,
     DemoStop,
@@ -126,6 +143,8 @@ impl Action {
                 | Action::ToggleSnap
                 | Action::ToggleLowResource
                 | Action::ToggleFollowWindows
+                | Action::ToggleMarkers
+                | Action::Marker(_)
                 | Action::ToggleDemoOverride
         )
     }
@@ -151,6 +170,12 @@ pub enum Row {
         editing: bool,
         actions: [Action; 3],
     },
+    /// Segmented choice of marker style, each segment with a live preview.
+    Markers {
+        options: Vec<(MarkerStyle, Action, bool)>,
+        /// Previews drawn dimmed when markers are switched off.
+        enabled: bool,
+    },
     Label(String),
     Note(String),
     /// A note drawn in the danger color.
@@ -165,6 +190,7 @@ fn row_h(r: &Row) -> f32 {
     match r {
         Row::Item { .. } => ITEM_H,
         Row::Segmented { .. } => SEG_H,
+        Row::Markers { .. } => PICK_H,
         Row::Label(_) => LABEL_H,
         Row::Note(_) | Row::Warn(_) => NOTE_H,
         Row::Stepper { .. } => ITEM_H,
@@ -220,6 +246,22 @@ fn segment_rects(r: Rect, options: &[(String, Action, bool)]) -> Vec<Rect> {
         .collect()
 }
 
+/// Equal-width segment boxes for the marker picker.
+fn pick_rects(r: Rect, n: usize) -> Vec<Rect> {
+    let inner = rect(r.x + 8.0, r.y + 6.0, r.w - 16.0, r.h - 12.0);
+    let w = (inner.w - 4.0) / n.max(1) as f32;
+    (0..n)
+        .map(|k| {
+            rect(
+                inner.x + 2.0 + k as f32 * w,
+                inner.y + 2.0,
+                w,
+                inner.h - 4.0,
+            )
+        })
+        .collect()
+}
+
 /// Hit test in DIPs relative to the window (including shadow margin `m`).
 /// `w` is the panel width (without margins).
 pub fn hit(rows: &[Row], m: f32, w: f32, x: f32, y: f32) -> Option<Target> {
@@ -230,6 +272,10 @@ pub fn hit(rows: &[Row], m: f32, w: f32, x: f32, y: f32) -> Option<Target> {
         return match row {
             Row::Item { enabled: true, .. } => Some((i, None)),
             Row::Segmented { options } => segment_rects(r, options)
+                .iter()
+                .position(|s| x >= s.x && x < s.x + s.w)
+                .map(|k| (i, Some(k))),
+            Row::Markers { options, .. } => pick_rects(r, options.len())
                 .iter()
                 .position(|s| x >= s.x && x < s.x + s.w)
                 .map(|k| (i, Some(k))),
@@ -254,6 +300,7 @@ pub fn action(rows: &[Row], t: Target) -> Option<Action> {
             None,
         ) => Some(*action),
         (Row::Segmented { options }, Some(k)) => options.get(k).map(|o| o.1),
+        (Row::Markers { options, .. }, Some(k)) => options.get(k).map(|o| o.1),
         (Row::Stepper { actions, .. }, Some(k)) => actions.get(k).copied(),
         _ => None,
     }
@@ -266,6 +313,7 @@ pub fn targets(rows: &[Row]) -> Vec<Target> {
         match r {
             Row::Item { enabled: true, .. } => out.push((i, None)),
             Row::Segmented { options } => out.extend((0..options.len()).map(|k| (i, Some(k)))),
+            Row::Markers { options, .. } => out.extend((0..options.len()).map(|k| (i, Some(k)))),
             Row::Stepper { .. } => out.extend((0..3).map(|k| (i, Some(k)))),
             _ => {}
         }
@@ -350,6 +398,41 @@ pub fn draw(p: &Painter, t: &Theme, rows: &[Row], hover: Option<Target>, w: f32,
                         TextStyle::new(12.5, if *selected { t.text } else { t.muted() }).center();
                     let st = if *selected { st.semibold() } else { st };
                     p.text(label, *s, &st);
+                }
+            }
+            Row::Markers { options, enabled } => {
+                let inner = rect(r.x + 8.0, r.y + 6.0, r.w - 16.0, r.h - 12.0);
+                p.fill_round(inner, 9.0, alpha(t.text, if t.dark { 0.07 } else { 0.05 }));
+                for (k, (s, (style, _, selected))) in
+                    pick_rects(r, options.len()).iter().zip(options).enumerate()
+                {
+                    if *selected {
+                        p.fill_round(
+                            *s,
+                            7.0,
+                            if t.dark {
+                                alpha(t.text, 0.16)
+                            } else {
+                                t.surface
+                            },
+                        );
+                        if !t.dark {
+                            p.edge_round(*s, 7.0, alpha(t.text, 0.10), 1.0);
+                        }
+                    } else if hover == Some((i, Some(k))) {
+                        p.fill_round(*s, 7.0, hover_bg);
+                    }
+                    // Preview: a ring segment with its arc and the marker, at the
+                    // ring's own stroke, so the style is judged at true size.
+                    let (cx, cy, rr) = (s.x + s.w / 2.0, s.y + 19.0, 12.0);
+                    let dim = if *enabled { 1.0 } else { 0.4 };
+                    p.ring(cx, cy, rr, alpha(t.text, 0.14 * dim), 3.2, None);
+                    p.arc(cx, cy, rr, 0.62, alpha(t.accent, dim), 3.2);
+                    draw_marker(p, t, cx, cy, rr, 0.40, *style, dim, false);
+                    let st =
+                        TextStyle::new(12.0, if *selected { t.text } else { t.muted() }).center();
+                    let st = if *selected { st.semibold() } else { st };
+                    p.text(style.label(), rect(s.x, s.y + 36.0, s.w, 18.0), &st);
                 }
             }
             Row::Label(s) => {
@@ -485,5 +568,30 @@ mod tests {
             vec![(0, None), (2, Some(0)), (2, Some(1)), (2, Some(2))]
         );
         assert!((height(&rows) - (2.0 * PAD + 2.0 * ITEM_H + SEP_H + SEG_H)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn marker_picker_hits_each_style() {
+        let rows = vec![Row::Markers {
+            options: MarkerStyle::ALL
+                .into_iter()
+                .map(|m| (m, Action::Marker(m), m == MarkerStyle::Tick))
+                .collect(),
+            enabled: true,
+        }];
+        let y = PAD + PICK_H / 2.0;
+        assert_eq!(hit(&rows, 0.0, MENU_W, 30.0, y), Some((0, Some(0))));
+        assert_eq!(hit(&rows, 0.0, MENU_W, MENU_W / 2.0, y), Some((0, Some(1))));
+        assert_eq!(
+            hit(&rows, 0.0, MENU_W, MENU_W - 30.0, y),
+            Some((0, Some(2)))
+        );
+        assert_eq!(
+            action(&rows, (0, Some(2))),
+            Some(Action::Marker(MarkerStyle::Cutout))
+        );
+        assert_eq!(targets(&rows).len(), 3);
+        assert!(Action::Marker(MarkerStyle::Dot).keeps_menu());
+        assert!(Action::ToggleMarkers.keeps_menu());
     }
 }
