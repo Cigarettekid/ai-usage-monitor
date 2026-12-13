@@ -1,5 +1,20 @@
 # Owner decisions
 
+## 2026-12-13 · elapsed-time markers on the rings (I-004e)
+
+The owner approved elapsed-time markers on both rings of every provider, with these choices:
+- **Three styles,** selectable under Settings → Appearance with a live preview: Radial tick (default), Small dot, Cutout. A **Show elapsed-time markers** switch turns them off. Both settings are saved and apply to every ring.
+- **Startup and manual refresh:** both arcs sweep from zero and both markers move clockwise from 12 o'clock on one shared clock (start, duration, easing), so all four arrive together. The startup provider stagger is kept. A manual refresh animates only that provider's ring.
+- **Background updates** never replay the sweep. Arcs and markers move from their current positions, and unchanged elements stay still. Markers do not rotate continuously: they move at minute boundaries, using the existing minute wake.
+- **Resets:** a marker moves to a new cycle only on a confirmed reset, together with the arc. An expected reset with no fresh reading hides the marker. With no trusted cycle (rolling or unknown), there is no marker.
+- **Interaction:** hover, details, theme changes and fullscreen exit never restart or reset markers. A style change crossfades.
+
+Implementation choices (Claude, for owner review):
+- A repeated manual refresh during a running sweep lets that sweep finish; new data retargets it.
+- On the minute tick, moves under about 1.8° (half a DIP) are placed in one redraw; larger moves glide.
+- The bar tick in the details follows the ring marker during sweeps.
+- Markers are drawn in the existing arc layer, not rotated by the compositor, so they stay frame-exact with the app-drawn arcs; see [results](project/reviews/2026-12-13-I-004e-results.md).
+
 ## 2026-12-12 · public repo and v0.2.0
 
 - Before publishing, every commit and tag was rewritten to the owner's GitHub noreply email (one approved force push on the then-private repo; files unchanged; backup bundle kept by the owner). This repository's Git config uses that email from now on. Then the repository was made **public**.
