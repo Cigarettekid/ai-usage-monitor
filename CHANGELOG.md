@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 (2026-12-12)
+Pre-1.0 release of the standalone widget (owner decision: stay on 0.x until the V1.0 checklist passes). Unsigned. Package: `release\v0.2.0\`.
+- Fix: the pin and clock badges on a ring are drawn above the arcs, so Claude's arc no longer covers the pin badge.
+- Releases are kept side by side under `release\<tag>\`; the exe's version info comes from Cargo.toml.
+- Repository published on GitHub; commit history uses a private noreply email.
+- Still open for V1.0: Claude refresh resilience (I-004r), 60 Hz and 150 / 200% DPI checks, installer and autostart, code signing, independent release review.
+
 ## 0.1.0 preview — native widget preview (2026-12-12)
 Owner-approved preview package of the standalone widget; not the V1.0 release. Unsigned. Package: `release\v0.1.0-preview\AI-Usage-Monitor-0.1.0-preview-win-x64.zip` (see [release/RELEASES.md](release/RELEASES.md)).
 - Ring stack showing used quota for Claude Code and Codex, details on hover, pin on click, drag with edge snap, Light / Dark / Glass themes, sizes.

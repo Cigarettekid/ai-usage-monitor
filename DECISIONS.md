@@ -1,5 +1,10 @@
 # Owner decisions
 
+## 2026-12-12 · public repo and v0.2.0
+
+- Before publishing, every commit and tag was rewritten to the owner's GitHub noreply email (one approved force push on the then-private repo; files unchanged; backup bundle kept by the owner). This repository's Git config uses that email from now on. Then the repository was made **public**.
+- The next release is **v0.2.0**, not v1.0.0: the owner keeps 0.x until the V1.0 checklist (I-004r, 60 Hz and DPI checks, independent review, signing) passes.
+
 ## 2026-12-12 · one folder per release
 
 Every release is kept under `release\<tag>\` (v0.1.0-preview, v1.0.0, v1.1.0, …) with its zip, SHA-256 and unzipped app; earlier releases are never overwritten. The version comes from Cargo.toml (also embedded in the exe's file details); `-Label` marks pre-releases. Binaries stay out of Git; `release/RELEASES.md` records tag, date, commit and checksum.

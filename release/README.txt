@@ -1,11 +1,11 @@
-AI Usage Monitor 0.1.0 preview (Windows x64)
-=============================================
+AI Usage Monitor 0.2.0 (Windows x64)
+====================================
 
 A small always-on-top widget that shows how much of your Claude Code and
 Codex subscription limits you have used. It reads local data only. It
 never reads your sign-in credentials and makes no paid AI requests.
 
-This is a preview build, not V1.0. It is unsigned, so Windows SmartScreen
+This is a pre-1.0 release (0.x), not V1.0. It is unsigned, so Windows SmartScreen
 may warn the first time: choose "More info" -> "Run anyway".
 
 Requirements
