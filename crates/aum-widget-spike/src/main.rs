@@ -214,6 +214,9 @@ struct Drag {
     start: POINT,
     origin: POINT,
     active: bool,
+    /// The press closed an open menu: a click then only dismisses (no pin),
+    /// while a drag still moves the stack.
+    dismissed: bool,
 }
 
 struct Snap {
@@ -261,6 +264,8 @@ struct App {
     over_popup: bool,
     ring_size: f32,
     pin_pressed: Option<usize>,
+    /// A right press closed the menu; its release must not reopen one.
+    r_dismissed: bool,
     pinned: Option<usize>,
     drag: Option<Drag>,
     snap: Option<Snap>,
@@ -775,6 +780,7 @@ fn create_app(
         over_popup: false,
         ring_size,
         pin_pressed: None,
+        r_dismissed: false,
         pinned: None,
         drag: None,
         snap: None,
@@ -3534,8 +3540,10 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
         }
         WM_LBUTTONDOWN => {
             with_app(|a| {
-                // A press cancels a pending hover intent.
+                // A press cancels a pending hover intent and closes an open menu.
                 kill(a.ring_hwnd, T_INTENT);
+                let dismissed = a.menu.visible;
+                a.close_menu();
                 let mut sp = POINT::default();
                 // SAFETY: capture for press/drag/click disambiguation.
                 unsafe {
@@ -3551,6 +3559,7 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                         y: r.top,
                     },
                     active: false,
+                    dismissed,
                 });
             });
         }
@@ -3565,6 +3574,7 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 if d.active {
                     a.release_drag();
                 } else if let Some(i) = d.index
+                    && !d.dismissed
                     && a.hit(lparam_pt(lp)) == Some(i)
                 {
                     a.toggle_pin(i);
@@ -3582,9 +3592,18 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 }
             });
         }
+        WM_RBUTTONDOWN => {
+            with_app(|a| {
+                // Right-click while a menu is open only closes it.
+                a.r_dismissed = a.menu.visible;
+                a.close_menu();
+            });
+            return LRESULT(0);
+        }
         WM_RBUTTONUP => {
             with_app(|a| {
-                if a.drag.is_none()
+                if !std::mem::take(&mut a.r_dismissed)
+                    && a.drag.is_none()
                     && let Some(i) = a.hit(lparam_pt(lp))
                 {
                     a.ring_menu(i);
@@ -3728,6 +3747,7 @@ extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 unsafe {
                     let _ = SetForegroundWindow(hwnd);
                 }
+                a.close_menu();
                 a.pin_pressed = a.pin_at(lparam_pt(lp));
                 if a.pin_pressed.is_some() {
                     // SAFETY: capture only for this popup's button press.
@@ -4018,6 +4038,27 @@ mod interaction_tests {
             assert!(!a.menu.visible);
             assert!(a.rings[0].revealed);
             assert_eq!(other.map(|t| t.value()), a.rings[1].arcs.map(|t| t.value()));
+        })
+        .unwrap();
+        // With the ring menu open, a left click on the widget only closes it
+        // (no pin), and a right click only closes it (no new menu).
+        ring_proc(ring, WM_RBUTTONUP, WPARAM(0), pt);
+        with_app(|a| assert!(a.menu.visible)).unwrap();
+        ring_proc(ring, WM_LBUTTONDOWN, WPARAM(0), pt);
+        with_app(|a| assert!(!a.menu.visible)).unwrap();
+        ring_proc(ring, WM_LBUTTONUP, WPARAM(0), pt);
+        with_app(|a| assert_eq!(a.pinned, None)).unwrap();
+        ring_proc(ring, WM_RBUTTONUP, WPARAM(0), pt);
+        with_app(|a| assert!(a.menu.visible)).unwrap();
+        ring_proc(ring, WM_RBUTTONDOWN, WPARAM(0), pt);
+        ring_proc(ring, WM_RBUTTONUP, WPARAM(0), pt);
+        with_app(|a| assert!(!a.menu.visible)).unwrap();
+        // Without an open menu, a left click still pins.
+        ring_proc(ring, WM_LBUTTONDOWN, WPARAM(0), pt);
+        ring_proc(ring, WM_LBUTTONUP, WPARAM(0), pt);
+        with_app(|a| {
+            assert_eq!(a.pinned, Some(0));
+            a.escape();
         })
         .unwrap();
         // Tray left-click hides and shows the widget.
