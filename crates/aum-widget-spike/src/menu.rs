@@ -15,14 +15,94 @@ const LABEL_H: f32 = 26.0;
 const RADIUS: f32 = 12.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    Main,
+    Settings,
+    Demo,
+}
+
+/// Owner review scenarios for `--motion-demo` (simulated data only).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scenario {
+    Launch,
+    SmallUpdate,
+    LargeUpdate,
+    Burst,
+    ConfirmedReset,
+    ExpectedReset,
+    Warning,
+    RemoveAdd,
+    Theme,
+    Fullscreen,
+}
+
+impl Scenario {
+    pub const ALL: [Scenario; 10] = [
+        Scenario::Launch,
+        Scenario::SmallUpdate,
+        Scenario::LargeUpdate,
+        Scenario::Burst,
+        Scenario::ConfirmedReset,
+        Scenario::ExpectedReset,
+        Scenario::Warning,
+        Scenario::RemoveAdd,
+        Scenario::Theme,
+        Scenario::Fullscreen,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Scenario::Launch => "Launch reveal",
+            Scenario::SmallUpdate => "Small usage update",
+            Scenario::LargeUpdate => "Large usage update",
+            Scenario::Burst => "Burst of readings (retarget)",
+            Scenario::ConfirmedReset => "Confirmed reset",
+            Scenario::ExpectedReset => "Expected reset (no move)",
+            Scenario::Warning => "Cross the warning threshold",
+            Scenario::RemoveAdd => "Remove or add a provider",
+            Scenario::Theme => "Next theme (crossfade)",
+            Scenario::Fullscreen => "Fullscreen hide and restore",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     RefreshClaude,
     RefreshCodex,
     Simulate,
     Theme(ThemeKind),
     Size(u32),
-    ToggleMotion,
+    Page(Page),
+    Motion(crate::motion::MotionMode),
+    Warn(crate::settings::WarnStyle),
+    ClaudeEvery(crate::settings::Interval),
+    CodexEvery(crate::settings::Interval),
+    ToggleSnap,
+    ToggleLowResource,
+    Demo(Scenario),
+    DemoReplay,
+    DemoStop,
+    ToggleDemoOverride,
     Quit,
+}
+
+impl Action {
+    /// Settings and navigation keep the menu open; everything else closes it.
+    pub fn keeps_menu(self) -> bool {
+        matches!(
+            self,
+            Action::Page(_)
+                | Action::Theme(_)
+                | Action::Size(_)
+                | Action::Motion(_)
+                | Action::Warn(_)
+                | Action::ClaudeEvery(_)
+                | Action::CodexEvery(_)
+                | Action::ToggleSnap
+                | Action::ToggleLowResource
+                | Action::ToggleDemoOverride
+        )
+    }
 }
 
 #[derive(Clone, Debug)]

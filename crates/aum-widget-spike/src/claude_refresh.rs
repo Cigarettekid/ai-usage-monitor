@@ -7,8 +7,6 @@ use std::time::{Duration, Instant};
 
 use aum_providers::codex::discovery::default_roots;
 
-pub const INTERVAL_MS: u32 = 5 * 60 * 1000;
-
 fn version(folder: &str) -> Option<[u32; 3]> {
     let mut parts = folder
         .strip_prefix("anthropic.claude-code-")?

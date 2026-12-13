@@ -29,6 +29,7 @@ use windows_numerics::{Matrix3x2, Vector2};
 use crate::gfx::Gfx;
 use crate::logo::Logos;
 use crate::model::{self, Feed, Freshness, ProviderView};
+use crate::settings::WarnStyle;
 
 // ---------------- theme ----------------
 
@@ -49,9 +50,6 @@ pub struct Theme {
     pub warn: D2D1_COLOR_F,
     pub danger: D2D1_COLOR_F,
 }
-
-/// Below this remaining fraction a ring or bar turns red (owner default 10%).
-pub const LOW_REMAINING: f32 = 0.10;
 
 /// Provider brand colors: Claude orange and OpenAI green.
 pub const CLAUDE_ORANGE: D2D1_COLOR_F = hex(0xD97757, 1.0);
@@ -399,12 +397,13 @@ pub fn logo_for<'a>(logos: &'a Logos, p: ProviderId, t: &Theme) -> Option<&'a ID
     }
 }
 
-/// Usage color for a remaining fraction: provider color, red when low, grey when
-/// the reading is stale or awaiting a post-reset confirmation.
-pub fn level_color(t: &Theme, provider: ProviderId, remaining: f32, muted: bool) -> D2D1_COLOR_F {
+/// Usage color: the provider's brand color (kept at every level, I-004m C4), red
+/// only for the optional full-arc warning style, grey when the reading is stale
+/// or awaiting a post-reset confirmation.
+pub fn level_color(t: &Theme, provider: ProviderId, warn_full: bool, muted: bool) -> D2D1_COLOR_F {
     if muted {
         alpha(t.text, 0.42)
-    } else if remaining < LOW_REMAINING {
+    } else if warn_full {
         t.danger
     } else {
         provider_color(provider)
@@ -416,19 +415,38 @@ pub fn level_color(t: &Theme, provider: ProviderId, remaining: f32, muted: bool)
 pub const RING_SIZE: f32 = 44.0;
 pub const RING_GAP: f32 = 8.0;
 
-/// What one ring icon shows. `outer`/`inner` are displayed REMAINING fractions
-/// (possibly mid-animation); `*_remaining` are the true targets used for color.
-pub struct RingSpec {
+/// One track of a ring: drawn when the limit exists, broken when it is missing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Track {
+    Present,
+    Missing,
+}
+
+/// The static layer of one ring: disc, tracks, logo and badges. Drawn once per
+/// change of this spec (or theme, size, DPI) and cached; hover scaling transforms
+/// the cached bitmap in the compositor, so the logo is never re-rendered.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StaticSpec {
     pub provider: ProviderId,
-    pub outer: Option<f32>,
-    pub inner: Option<f32>,
-    pub outer_remaining: f32,
-    pub inner_remaining: f32,
-    pub freshness: Freshness,
-    pub outer_awaiting: bool,
-    pub inner_awaiting: bool,
+    pub tracks: [Track; 2],
+    /// No reading yet: quiet logo with tracks, no arcs and no "?".
+    pub loading: bool,
+    /// The provider reported that it cannot supply a reading.
+    pub unavailable: bool,
+    pub badge_clock: bool,
     pub selected: bool,
     pub pinned: bool,
+}
+
+/// The arc layer: displayed consumed fractions (possibly mid-animation).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ArcSpec {
+    pub provider: ProviderId,
+    pub values: [Option<f32>; 2],
+    pub muted: [bool; 2],
+    /// At or above the warning threshold (true reading, not the animated value).
+    pub warn: [bool; 2],
+    pub style: WarnStyle,
 }
 
 pub fn monogram(p: ProviderId) -> &'static str {
@@ -438,8 +456,15 @@ pub fn monogram(p: ProviderId) -> &'static str {
     }
 }
 
-/// Draws one ring centered in a RING_SIZE square at the origin.
-pub fn draw_ring(p: &Painter, t: &Theme, logos: &Logos, spec: &RingSpec) {
+const STROKE: f32 = 3.2;
+
+fn radii() -> [f32; 2] {
+    let r_outer = 21.0 - 1.4 - STROKE / 2.0;
+    [r_outer, r_outer - STROKE - 1.8]
+}
+
+/// Static layer centered in a RING_SIZE square at the origin.
+pub fn draw_ring_static(p: &Painter, t: &Theme, logos: &Logos, spec: &StaticSpec) {
     let (cx, cy) = (RING_SIZE / 2.0, RING_SIZE / 2.0);
     let disc = alpha(
         t.surface,
@@ -451,55 +476,35 @@ pub fn draw_ring(p: &Painter, t: &Theme, logos: &Logos, spec: &RingSpec) {
     );
     p.circle(cx, cy, 21.0, disc);
     p.ring(cx, cy, 21.0, alpha(t.text, 0.10), 1.0, None);
-    let sw = 3.2;
-    let r_outer = 21.0 - 1.4 - sw / 2.0;
-    let r_inner = r_outer - sw - 1.8;
-    let stale = spec.freshness == Freshness::Stale;
-    for (r, v, remaining, awaiting) in [
-        (
-            r_outer,
-            spec.outer,
-            spec.outer_remaining,
-            spec.outer_awaiting,
-        ),
-        (
-            r_inner,
-            spec.inner,
-            spec.inner_remaining,
-            spec.inner_awaiting,
-        ),
-    ] {
-        match v {
-            Some(f) => {
-                p.ring(cx, cy, r, t.track(), sw, None);
-                p.arc(
-                    cx,
-                    cy,
-                    r,
-                    f,
-                    level_color(t, spec.provider, remaining, stale || awaiting),
-                    sw,
-                );
-            }
-            // Missing data: broken neutral track.
-            None => p.ring(cx, cy, r, alpha(t.text, 0.30), sw * 0.7, Some(&[1.2, 1.4])),
+    for (r, track) in radii().into_iter().zip(spec.tracks) {
+        match track {
+            Track::Present => p.ring(cx, cy, r, t.track(), STROKE, None),
+            // Missing data: broken neutral track, never a 0% arc.
+            Track::Missing => p.ring(
+                cx,
+                cy,
+                r,
+                alpha(t.text, if spec.loading { 0.18 } else { 0.30 }),
+                STROKE * 0.7,
+                Some(&[1.2, 1.4]),
+            ),
         }
     }
     let size = 15.0;
-    match (spec.freshness, logo_for(logos, spec.provider, t)) {
-        (Freshness::Missing, _) => p.text(
+    match (spec.unavailable, logo_for(logos, spec.provider, t)) {
+        (true, _) => p.text(
             "?",
             rect(cx - 10.0, cy - 9.0, 20.0, 18.0),
             &TextStyle::new(13.0, t.text).semibold().center(),
         ),
-        (_, Some(doc)) => p.svg(doc, cx - size / 2.0, cy - size / 2.0, size),
-        (_, None) => p.text(
+        (false, Some(doc)) => p.svg(doc, cx - size / 2.0, cy - size / 2.0, size),
+        (false, None) => p.text(
             monogram(spec.provider),
             rect(cx - 10.0, cy - 8.0, 20.0, 16.0),
             &TextStyle::new(10.5, t.text).semibold().center(),
         ),
     }
-    if stale || spec.outer_awaiting || spec.inner_awaiting {
+    if spec.badge_clock {
         p.circle(cx + 14.5, cy + 14.5, 6.5, t.surface);
         p.icon(
             '\u{E823}',
@@ -526,6 +531,31 @@ pub fn draw_ring(p: &Painter, t: &Theme, logos: &Logos, spec: &RingSpec) {
             rect(cx + 8.0, cy - 21.0, 13.0, 13.0),
             hex(0xFFFFFF, 1.0),
         );
+    }
+}
+
+/// Arc layer: consumed arcs clockwise from 12 o'clock in the brand color, with
+/// a small red end-cap dot at or above the warning threshold (C4).
+pub fn draw_ring_arcs(p: &Painter, t: &Theme, spec: &ArcSpec) {
+    let (cx, cy) = (RING_SIZE / 2.0, RING_SIZE / 2.0);
+    for (k, r) in radii().into_iter().enumerate() {
+        let Some(f) = spec.values[k] else { continue };
+        let warn = spec.warn[k] && !spec.muted[k];
+        let full = warn && spec.style == WarnStyle::FullArc;
+        p.arc(
+            cx,
+            cy,
+            r,
+            f,
+            level_color(t, spec.provider, full, spec.muted[k]),
+            STROKE,
+        );
+        if warn && spec.style == WarnStyle::EndCap && f > 0.002 {
+            let a = -PI / 2.0 + f.clamp(0.0, 1.0) * 2.0 * PI;
+            let (ex, ey) = (cx + r * a.cos(), cy + r * a.sin());
+            p.circle(ex, ey, STROKE * 0.5 + 0.9, t.surface);
+            p.circle(ex, ey, STROKE * 0.5 + 0.2, t.danger);
+        }
     }
 }
 
@@ -586,6 +616,13 @@ pub struct PopupSpec<'a> {
     pub view: &'a ProviderView,
     pub now: UtcMillis,
     pub pinned: bool,
+    /// Displayed bar fractions for the five-hour and weekly rows while their rings
+    /// animate (bars stay in step with the arcs); `None` draws the reading itself.
+    pub bars: [Option<f32>; 2],
+    pub warn_at: f64,
+    pub warn_style: WarnStyle,
+    /// Refresh cadence for the footer, e.g. "every 5 min" or "manual only".
+    pub every: &'a str,
 }
 
 /// Height of the panel content in DIPs (excluding shadow margins).
@@ -702,7 +739,11 @@ fn layout(ctx: Option<(&Painter, &Theme, &Logos)>, spec: &PopupSpec) -> f32 {
             });
             y += 20.0;
         }
-        for r in rows {
+        for (ri, r) in rows.into_iter().enumerate() {
+            let warn = spec.warn_style != WarnStyle::Off
+                && r.used >= spec.warn_at
+                && !r.awaiting
+                && fresh != Freshness::Stale;
             y += 20.0;
             draw(&|p, t, _| {
                 p.text(
@@ -710,22 +751,33 @@ fn layout(ctx: Option<(&Painter, &Theme, &Logos)>, spec: &PopupSpec) -> f32 {
                     rect(x0, y, inner_w * 0.45, 20.0),
                     &TextStyle::new(14.0, t.text).semibold(),
                 );
+                // Warning text, never color alone.
+                let (value, color) = if warn {
+                    (format!("High · {}", r.value), t.danger)
+                } else {
+                    (r.value.clone(), t.text)
+                };
                 p.text(
-                    &r.value,
-                    rect(x0 + inner_w * 0.3, y, inner_w * 0.7, 20.0),
-                    &TextStyle::new(14.0, t.text).right().tabular(),
+                    &value,
+                    rect(x0 + inner_w * 0.25, y, inner_w * 0.75, 20.0),
+                    &TextStyle::new(14.0, color).right().tabular(),
                 );
             });
+            let shown = spec
+                .bars
+                .get(ri)
+                .copied()
+                .flatten()
+                .unwrap_or(r.used as f32 / 100.0);
             y += 28.0;
             draw(&|p, t, _| {
                 p.fill_round(rect(x0, y, inner_w, 6.0), 3.0, t.track());
-                let remaining = (1.0 - r.used / 100.0) as f32;
-                let fw = (inner_w * (r.used as f32 / 100.0)).clamp(0.0, inner_w);
+                let fw = (inner_w * shown).clamp(0.0, inner_w);
                 if fw > 0.5 {
                     let c = level_color(
                         t,
                         v.provider,
-                        remaining,
+                        warn && spec.warn_style == WarnStyle::FullArc,
                         r.awaiting || fresh == Freshness::Stale,
                     );
                     p.fill_round(rect(x0, y, fw.max(6.0), 6.0), 3.0, c);
@@ -760,7 +812,7 @@ fn layout(ctx: Option<(&Painter, &Theme, &Logos)>, spec: &PopupSpec) -> f32 {
     }
 
     y += 16.0;
-    for line in model::footer(v) {
+    for line in model::footer(v, spec.every) {
         draw(&|p, t, _| {
             p.text(
                 &line,

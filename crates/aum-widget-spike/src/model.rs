@@ -102,14 +102,17 @@ pub fn subtitle(v: &ProviderView, now: UtcMillis) -> String {
 
 /// Footer lines per provider (source and the trusted-mode caveat, P-006 wording
 /// corrected by the I-000b finding that ordinary responses do not refresh the cache).
-pub fn footer(v: &ProviderView) -> Vec<String> {
+pub fn footer(v: &ProviderView, every: &str) -> Vec<String> {
     match v.provider {
         ProviderId::Claude => vec![
             "Source: Claude app cache (unofficial, read-only)".into(),
-            "Checks /usage every 5 min. Right-click for".into(),
+            format!("Checks /usage: {every}. Right-click for"),
             "Refresh Claude. Age follows the last fetch.".into(),
         ],
-        ProviderId::Codex => vec!["Source: Codex app server (read-only)".into()],
+        ProviderId::Codex => vec![
+            "Source: Codex app server (read-only)".into(),
+            format!("Reads: {every}."),
+        ],
     }
 }
 
