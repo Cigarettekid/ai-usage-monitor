@@ -10,7 +10,8 @@ may warn the first time: choose "More info" -> "Run anyway".
 
 Requirements
 ------------
-- Windows 10 or 11, 64-bit.
+- Windows 10 or 11, 64-bit. Nothing else to install: the exe is
+  self-contained (no Visual C++ Redistributable needed).
 - Claude: the signed-in Claude Code extension for VS Code (Windows x64).
 - Codex: the signed-in OpenAI Codex extension for VS Code (Windows x64).
 A provider that is not available shows as unavailable; the other still works.
