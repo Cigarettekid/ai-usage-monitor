@@ -3,6 +3,7 @@
 ## 2026-12-12 · Claude · 0.1.0 preview
 
 Owner approved the merge and a release package. feat/I-004m-motion fast-forwarded into dev and main at 01fd7d0 (main previously held only the bootstrap commit, so no conflicts). Annotated local tag `v0.1.0-preview`. `release\package.ps1` builds and writes `dist\AI-Usage-Monitor-0.1.0-preview-win-x64.zip` (exe + release\README.txt) and a `.sha256`; dist is ignored by Git. Checks on main: fmt, clippy -D warnings, 61 tests + ignored Windows interaction test, packaged exe smoke-run in demo mode. No remote, nothing pushed. New work: branch from dev.
+Follow-up (owner-approved): fix/release-static-crt adds `+crt-static` so the exe needs no VCRUNTIME140.dll; merged to dev and main, tag moved to include it.
 
 ## 2026-12-12 · Claude · gauge app icon
 
