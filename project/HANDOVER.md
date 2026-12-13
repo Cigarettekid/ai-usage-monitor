@@ -1,5 +1,10 @@
 # Latest handover
 
+## 2026-12-12 · Claude · GitHub remote and pin badge
+
+- Remote: private https://github.com/Cigarettekid/ai-usage-monitor (`origin`), all branches and tag `v0.1.0-preview` pushed; branches track origin.
+- fix/I-004m-pin-badge (6ffcdc4): ring pin and clock badges now drawn above the arcs. Awaiting owner check and merge approval; not in the 0.1.0 preview zip.
+
 ## 2026-12-12 · Claude · 0.1.0 preview
 
 Owner approved the merge and a release package. feat/I-004m-motion fast-forwarded into dev and main at 01fd7d0 (main previously held only the bootstrap commit, so no conflicts). Annotated local tag `v0.1.0-preview`. `release\package.ps1` builds and writes `dist\AI-Usage-Monitor-0.1.0-preview-win-x64.zip` (exe + release\README.txt) and a `.sha256`; dist is ignored by Git. Checks on main: fmt, clippy -D warnings, 61 tests + ignored Windows interaction test, packaged exe smoke-run in demo mode. No remote, nothing pushed. New work: branch from dev.

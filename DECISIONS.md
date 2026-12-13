@@ -1,5 +1,9 @@
 # Owner decisions
 
+## 2026-12-12 · GitHub remote
+
+The owner approved a GitHub repository: **private** `Cigarettekid/ai-usage-monitor` (remote `origin`, default branch main). All branches and the `v0.1.0-preview` tag were pushed after a history scan found no secrets. Pushes stay on task branches per GIT_WORKFLOW; no force pushes. The untracked `assets/icons/` is not pushed.
+
 ## 2026-12-12 · merge to main and preview package
 
 The owner approved merging feat/I-004m-motion into main locally (no push) and producing a release-style package. It is labelled **0.1.0 preview**, not V1.0: the owner accepts that the independent review, signing, installer, I-004r and remaining DPI and refresh-rate checks are still open. Local tag `v0.1.0-preview`.
