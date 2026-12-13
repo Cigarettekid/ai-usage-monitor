@@ -5,6 +5,7 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $target = "x86_64-pc-windows-msvc"
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path" }
 cargo build --release --locked --target $target -p aum-widget-spike
 if ($LASTEXITCODE -ne 0) { throw "build failed" }
 $name = "AI-Usage-Monitor-$Version-win-x64"
