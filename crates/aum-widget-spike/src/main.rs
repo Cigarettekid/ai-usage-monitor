@@ -25,6 +25,7 @@ mod model;
 mod motion;
 mod paint;
 mod settings;
+mod tray;
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -83,6 +84,10 @@ const WM_APP_FRAME: u32 = WM_APP + 2;
 const WM_CLAUDE_OK: u32 = WM_APP + 3;
 const WM_CLAUDE_FAILED: u32 = WM_APP + 4;
 const WM_CLAUDE_UNCHANGED: u32 = WM_APP + 5;
+const WM_APP_TRAY: u32 = WM_APP + 6;
+
+/// Explorer's broadcast after a restart: tray icons must be added again.
+static TASKBAR_CREATED: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
 
 const T_DISMISS: usize = 2;
 const T_HIDE_DONE: usize = 3;
@@ -251,6 +256,9 @@ struct App {
     drag: Option<Drag>,
     snap: Option<Snap>,
     hidden_fullscreen: bool,
+    /// Hidden from the tray icon or menu; monitoring continues.
+    manual_hidden: bool,
+    tray: tray::Tray,
     live: bool,
     demo: Option<Demo>,
     mailbox: Mailbox,
@@ -612,6 +620,8 @@ fn create_app(
     mode: Mode,
 ) -> windows::core::Result<()> {
     register(w!("AumSpikeRings"), Some(ring_proc))?;
+    // SAFETY: registers (or looks up) a system-wide message name.
+    TASKBAR_CREATED.get_or_init(|| unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) });
     register(w!("AumSpikePopup"), Some(popup_proc))?;
     register(w!("AumSpikeMenu"), Some(menu_proc))?;
     let persist = mode.live || mode.motion_demo;
@@ -750,6 +760,8 @@ fn create_app(
         drag: None,
         snap: None,
         hidden_fullscreen: false,
+        manual_hidden: false,
+        tray: tray::Tray::new(ring_hwnd, WM_APP_TRAY),
         live: mode.live,
         demo: mode.motion_demo.then(|| Demo {
             override_system: !system_animations_enabled(),
@@ -771,6 +783,7 @@ fn create_app(
         app.launch_all();
         app.render_rings();
         app.schedule_expiry();
+        app.update_tray();
     });
     // SAFETY: show without activation.
     unsafe {
@@ -1230,6 +1243,7 @@ impl App {
             self.show_popup(i);
         }
         self.schedule_expiry();
+        self.update_tray();
     }
 
     fn animate_to_targets(&mut self, i: usize, old: Option<&aum_domain::Observation>) {
@@ -2382,6 +2396,7 @@ impl App {
             );
         }
         self.schedule_expiry();
+        self.update_tray();
         Some(view)
     }
 
@@ -2429,6 +2444,7 @@ impl App {
         self.launch(at, mode.dur(t::LAYOUT) / 2);
         self.render_rings();
         self.schedule_expiry();
+        self.update_tray();
     }
 
     // ---------- fullscreen ----------
@@ -2449,7 +2465,35 @@ impl App {
             unsafe {
                 let _ = ShowWindow(self.ring_hwnd, SW_HIDE);
             }
+        } else if !self.manual_hidden {
+            self.show_stack();
+        }
+        self.schedule_refresh();
+    }
+
+    /// Show / hide from the tray icon (left-click) or its menu.
+    fn set_widget_visible(&mut self, visible: bool) {
+        if visible != self.manual_hidden {
+            return;
+        }
+        self.manual_hidden = !visible;
+        if visible {
+            if !self.hidden_fullscreen {
+                self.show_stack();
+            }
         } else {
+            self.set_hover(None);
+            self.finish_hide();
+            // SAFETY: our window.
+            unsafe {
+                let _ = ShowWindow(self.ring_hwnd, SW_HIDE);
+            }
+        }
+    }
+
+    /// Fade the stack back in at the current values (never replays the launch).
+    fn show_stack(&mut self) {
+        {
             let mode = self.mode();
             let dev = &self.gfx.dcomp;
             // SAFETY: fade-in animation + show without activation.
@@ -2470,7 +2514,34 @@ impl App {
                 self.show_popup(p);
             }
         }
-        self.schedule_refresh();
+    }
+
+    /// Tray glyph: outer = Claude five hours, inner = Codex five hours (used).
+    fn update_tray(&mut self) {
+        let five = |p: ProviderId| self.index(p).and_then(|i| self.targets(i)[0]);
+        let line = |p: ProviderId| {
+            let Some(o) = self.index(p).and_then(|i| self.providers[i].observation()) else {
+                return format!("{}: no reading", p.name());
+            };
+            let pct = |k: WindowKind| {
+                o.window(&k)
+                    .map_or("–".to_string(), |w| model::pct(w.used_percent))
+            };
+            format!(
+                "{}: 5 h {} · week {} used",
+                p.name(),
+                pct(WindowKind::FiveHour),
+                pct(WindowKind::Weekly)
+            )
+        };
+        let tip = format!(
+            "AI Usage Monitor{}\n{}\n{}",
+            if self.live { "" } else { " (demo)" },
+            line(ProviderId::Claude),
+            line(ProviderId::Codex)
+        );
+        let (o, i) = (five(ProviderId::Claude), five(ProviderId::Codex));
+        self.tray.update(o, i, &tip);
     }
 
     // ---------- motion demo (simulated data only) ----------
@@ -2752,6 +2823,20 @@ impl App {
                 true,
             ));
         }
+        rows.push(Self::item(
+            if self.manual_hidden {
+                '\u{E7B3}'
+            } else {
+                '\u{ED1A}'
+            },
+            if self.manual_hidden {
+                "Show widget"
+            } else {
+                "Hide widget"
+            },
+            Action::ToggleWidget,
+            true,
+        ));
         rows.push(Self::item(
             '\u{E713}',
             "Settings  ›",
@@ -3134,6 +3219,7 @@ impl App {
                 }
             }
             Action::DemoStop => self.demo_stop(),
+            Action::ToggleWidget => self.set_widget_visible(self.manual_hidden),
             Action::ToggleDemoOverride => {
                 if let Some(d) = self.demo.as_mut() {
                     d.override_system = !d.override_system;
@@ -3282,9 +3368,6 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 }
             });
         }
-        WM_RBUTTONUP => {
-            with_app(|a| a.open_menu());
-        }
         WM_KEYDOWN if wp.0 as u16 == VK_ESCAPE.0 => {
             with_app(|a| a.escape());
         }
@@ -3371,7 +3454,23 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 }
             });
         }
+        WM_APP_TRAY => {
+            // Legacy callback: lParam carries the mouse message.
+            match lp.0 as u32 {
+                WM_LBUTTONUP => {
+                    with_app(|a| a.set_widget_visible(a.manual_hidden));
+                }
+                WM_RBUTTONUP | WM_CONTEXTMENU => {
+                    with_app(|a| a.open_menu());
+                }
+                _ => {}
+            }
+        }
+        m if TASKBAR_CREATED.get() == Some(&m) => {
+            with_app(|a| a.tray.readd());
+        }
         WM_DESTROY => {
+            with_app(|a| a.tray.remove());
             // SAFETY: ends the message loop.
             unsafe { PostQuitMessage(0) };
         }
@@ -3434,9 +3533,6 @@ extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
         }
         WM_KEYDOWN if wp.0 as u16 == VK_ESCAPE.0 => {
             with_app(|a| a.escape());
-        }
-        WM_RBUTTONUP => {
-            with_app(|a| a.open_menu());
         }
         _ => {}
     }
@@ -3635,6 +3731,14 @@ mod interaction_tests {
         })
         .unwrap();
         let pt = LPARAM(20 | (20 << 16));
+        // Right-click on the widget does nothing for now (options live on the tray).
+        ring_proc(ring, WM_RBUTTONUP, WPARAM(0), pt);
+        with_app(|a| assert!(!a.menu.visible)).unwrap();
+        // Tray left-click hides and shows the widget.
+        ring_proc(ring, WM_APP_TRAY, WPARAM(1), LPARAM(WM_LBUTTONUP as isize));
+        with_app(|a| assert!(a.manual_hidden)).unwrap();
+        ring_proc(ring, WM_APP_TRAY, WPARAM(1), LPARAM(WM_LBUTTONUP as isize));
+        with_app(|a| assert!(!a.manual_hidden)).unwrap();
         // Hover grows the ring but reveals only after the intent delay.
         ring_proc(ring, WM_MOUSEMOVE, WPARAM(0), pt);
         with_app(|a| {

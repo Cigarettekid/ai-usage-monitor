@@ -106,8 +106,8 @@ pub fn footer(v: &ProviderView, every: &str) -> Vec<String> {
     match v.provider {
         ProviderId::Claude => vec![
             "Source: Claude app cache (unofficial, read-only)".into(),
-            format!("Checks /usage: {every}. Right-click for"),
-            "Refresh Claude. Age follows the last fetch.".into(),
+            format!("Checks /usage: {every}. Refresh Claude"),
+            "from the tray icon. Age follows the last fetch.".into(),
         ],
         ProviderId::Codex => vec![
             "Source: Codex app server (read-only)".into(),

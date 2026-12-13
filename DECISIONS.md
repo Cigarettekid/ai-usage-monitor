@@ -1,5 +1,9 @@
 # Owner decisions
 
+## 2026-12-12 · tray icon holds the options
+
+The widget gets a notification-area (tray) icon, in hidden icons by default. The icon is a live usage glyph: outer ring = Claude five hours, inner ring = Codex five hours, used, in brand colors; the tooltip lists both providers. Left-click shows or hides the widget; right-click opens the options menu (refresh, show/hide, settings, quit). Right-clicking the widget itself does nothing for now until the owner finds a worthwhile use. This approves the tray, previously only proposed.
+
 ## 2026-12-12 · widget-only motion
 
 Windows Animation effects stay off on the owner's PC; only this widget should animate. Settings → **Follow Windows animations** (on by default, for accessibility) can be switched off so the widget uses its own Motion setting. The widget only reads the Windows setting and never changes it, so other apps are unaffected. Low Resource Mode still turns motion off.

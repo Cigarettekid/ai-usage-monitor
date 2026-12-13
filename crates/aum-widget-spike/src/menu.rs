@@ -84,6 +84,7 @@ pub enum Action {
     DemoReplay,
     DemoStop,
     ToggleDemoOverride,
+    ToggleWidget,
     Quit,
 }
 

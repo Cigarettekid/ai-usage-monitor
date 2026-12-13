@@ -1,5 +1,13 @@
 # Latest handover
 
+## 2026-12-12 · Claude · tray icon
+
+Owner request on feat/I-004m-motion. The new `tray.rs` adds a live usage glyph in the notification area (outer ring = Claude 5 h, inner ring = Codex 5 h, both showing used quota) with a two-provider tooltip. The icon is re-added after an Explorer restart.
+- Tray left-click shows or hides the widget.
+- Tray right-click opens the options menu, which now includes Show/Hide widget.
+- Widget right-click does nothing (owner decision). The popup footer now points to the tray icon.
+- Also: the Follow Windows animations setting (8e1cf3e).
+
 ## 2026-12-12 · Claude · I-004m motion
 
 **Branch:** feat/I-004m-motion, cut from feat/I-004-ui-spike at 7c7708b.

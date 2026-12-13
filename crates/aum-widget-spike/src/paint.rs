@@ -826,7 +826,7 @@ fn layout(ctx: Option<(&Painter, &Theme, &Logos)>, spec: &PopupSpec) -> f32 {
     draw(&|p, t, _| {
         let r = pin_rect(m, y - m + PIN_HEIGHT + PAD);
         p.text(
-            "Right-click for options",
+            "Options: tray icon (right-click)",
             rect(x0, y, inner_w - r.w, PIN_HEIGHT),
             &TextStyle::new(12.0, t.muted()),
         );
