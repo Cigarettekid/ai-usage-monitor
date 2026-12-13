@@ -350,13 +350,11 @@ fn main() {
         let page = match arg("--menu-page").as_deref() {
             Some("settings") => Page::Settings,
             Some("demo") => Page::Demo,
+            Some("claude") => Page::Ring(ProviderId::Claude),
+            Some("codex") => Page::Ring(ProviderId::Codex),
             _ => Page::Main,
         };
-        with_app(|a| {
-            a.open_menu();
-            a.menu.page = page;
-            a.refresh_menu();
-        });
+        with_app(|a| a.open_menu(page));
     }
     // Review aid: open (and optionally pin) details at startup without pointer input.
     if let Some(i) = arg("--open").and_then(|v| v.parse::<usize>().ok()) {
@@ -1241,6 +1239,33 @@ impl App {
         } else {
             self.pinned = Some(i);
             self.show_popup(i);
+        }
+    }
+
+    /// Right-click on a ring: close any open or pinned details, then show that
+    /// ring's quick menu at the pointer.
+    fn ring_menu(&mut self, i: usize) {
+        let Some(p) = self.providers.get(i).map(|v| v.provider) else {
+            return;
+        };
+        self.pinned = None;
+        if self.popup.state != PopState::Hidden {
+            self.hide_popup(true);
+        }
+        self.open_menu(Page::Ring(p));
+    }
+
+    /// Refresh one provider and replay its launch reveal; other rings stay still.
+    /// New data then retargets the arcs from wherever the sweep is.
+    fn refresh_ring(&mut self, p: ProviderId) {
+        match p {
+            ProviderId::Claude => self.refresh_claude(),
+            ProviderId::Codex => self.refresh_codex_now(),
+        }
+        if let Some(i) = self.index(p)
+            && !self.hidden_fullscreen
+        {
+            self.launch(i, Duration::ZERO);
         }
     }
 
@@ -2854,7 +2879,37 @@ impl App {
             Page::Main => self.main_rows(),
             Page::Settings => self.settings_rows(),
             Page::Demo => self.demo_rows(),
+            Page::Ring(p) => self.ring_rows(p),
         }
+    }
+
+    /// Right-click quick menu for one ring: refresh just that provider.
+    fn ring_rows(&self, p: ProviderId) -> Vec<Row> {
+        let busy = match p {
+            ProviderId::Claude => self.claude_busy,
+            ProviderId::Codex => self.codex_busy.load(Ordering::SeqCst),
+        };
+        let name = p.name();
+        let mut rows = vec![Self::item(
+            '\u{E72C}',
+            if busy {
+                format!("Refreshing {name}…")
+            } else {
+                format!("Refresh {name}")
+            },
+            Action::RefreshRing(p),
+            !busy,
+        )];
+        let (every, _) = self.interval_of(p);
+        let note = if !self.live {
+            "Demo data: replays the reveal only".to_string()
+        } else if p == ProviderId::Claude && !self.claude_note.is_empty() {
+            self.claude_note.clone()
+        } else {
+            format!("Auto refresh {}", every_label(every))
+        };
+        rows.push(Row::Note(note));
+        rows
     }
 
     fn main_rows(&self) -> Vec<Row> {
@@ -3171,7 +3226,7 @@ impl App {
         let s = self.dpi() / 96.0;
         let m = paint::shadow_margin(&self.theme);
         self.menu.rows = self.menu_rows();
-        let w_px = ((menu::MENU_W + 2.0 * m) * s).round() as i32;
+        let w_px = ((menu::width(self.menu.page) + 2.0 * m) * s).round() as i32;
         let h_px = ((menu::height(&self.menu.rows) + 2.0 * m) * s).round() as i32;
         self.menu.size_px = (w_px, h_px);
         let pt = self.menu.anchor;
@@ -3195,9 +3250,10 @@ impl App {
         (x, y, cx, cy)
     }
 
-    fn open_menu(&mut self) {
+    fn open_menu(&mut self, page: Page) {
         kill(self.ring_hwnd, T_INTENT);
-        self.menu.page = Page::Main;
+        self.commit_edit();
+        self.menu.page = page;
         self.menu.hover = None;
         let mut pt = POINT::default();
         // SAFETY: cursor query.
@@ -3319,6 +3375,7 @@ impl App {
             }
             Action::RefreshClaude => self.refresh_claude(),
             Action::RefreshCodex => self.refresh_codex_now(),
+            Action::RefreshRing(p) => self.refresh_ring(p),
             Action::Size(n) => self.resize_stack(n),
             Action::Theme(k) => {
                 if k != self.theme.kind {
@@ -3525,6 +3582,16 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 }
             });
         }
+        WM_RBUTTONUP => {
+            with_app(|a| {
+                if a.drag.is_none()
+                    && let Some(i) = a.hit(lparam_pt(lp))
+                {
+                    a.ring_menu(i);
+                }
+            });
+            return LRESULT(0);
+        }
         WM_KEYDOWN if wp.0 as u16 == VK_ESCAPE.0 => {
             with_app(|a| a.escape());
         }
@@ -3618,7 +3685,7 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                     with_app(|a| a.set_widget_visible(a.manual_hidden));
                 }
                 WM_RBUTTONUP | WM_CONTEXTMENU => {
-                    with_app(|a| a.open_menu());
+                    with_app(|a| a.open_menu(Page::Main));
                 }
                 _ => {}
             }
@@ -3705,7 +3772,8 @@ extern "system" fn menu_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 let s = a.dpi() / 96.0;
                 let m = paint::shadow_margin(&a.theme);
                 let pt = lparam_pt(lp);
-                let h = menu::hit(&a.menu.rows, m, pt.x as f32 / s, pt.y as f32 / s);
+                let w = menu::width(a.menu.page);
+                let h = menu::hit(&a.menu.rows, m, w, pt.x as f32 / s, pt.y as f32 / s);
                 if h != a.menu.hover {
                     a.menu.hover = h;
                     a.render_menu();
@@ -3725,7 +3793,8 @@ extern "system" fn menu_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 let s = a.dpi() / 96.0;
                 let m = paint::shadow_margin(&a.theme);
                 let pt = lparam_pt(lp);
-                if let Some(t) = menu::hit(&a.menu.rows, m, pt.x as f32 / s, pt.y as f32 / s)
+                let w = menu::width(a.menu.page);
+                if let Some(t) = menu::hit(&a.menu.rows, m, w, pt.x as f32 / s, pt.y as f32 / s)
                     && let Some(act) = menu::action(&a.menu.rows, t)
                 {
                     a.invoke_menu(act);
@@ -3926,9 +3995,31 @@ mod interaction_tests {
         })
         .unwrap();
         let pt = LPARAM(20 | (20 << 16));
-        // Right-click on the widget does nothing for now (options live on the tray).
+        // Right-click on a ring unpins and closes its details, then opens that
+        // ring's quick menu; Refresh replays only that ring's reveal.
+        with_app(|a| a.toggle_pin(0)).unwrap();
         ring_proc(ring, WM_RBUTTONUP, WPARAM(0), pt);
-        with_app(|a| assert!(!a.menu.visible)).unwrap();
+        with_app(|a| {
+            let p = a.providers[0].provider;
+            assert!(a.menu.visible);
+            assert_eq!(a.menu.page, Page::Ring(p));
+            assert_eq!(a.pinned, None);
+            assert_ne!(a.popup.state, PopState::Shown);
+            assert!(a.menu.rows.iter().any(|r| matches!(
+                r,
+                Row::Item {
+                    action: Action::RefreshRing(q),
+                    enabled: true,
+                    ..
+                } if *q == p
+            )));
+            let other = a.rings[1].arcs;
+            a.invoke_menu(Action::RefreshRing(p));
+            assert!(!a.menu.visible);
+            assert!(a.rings[0].revealed);
+            assert_eq!(other.map(|t| t.value()), a.rings[1].arcs.map(|t| t.value()));
+        })
+        .unwrap();
         // Tray left-click hides and shows the widget.
         ring_proc(ring, WM_APP_TRAY, WPARAM(1), LPARAM(WM_LBUTTONUP as isize));
         with_app(|a| assert!(a.manual_hidden)).unwrap();

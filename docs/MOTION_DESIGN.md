@@ -61,6 +61,7 @@ No overshoot, springs or bounces.
 |---|---|---|
 | Popup open and close: opacity, scale 0.96→1, 6 DIP translation toward the anchor, scale origin at the corner nearest the ring | DirectComposition animation | 0 |
 | Ring hover 1.05, drag lift 1.02 | DComp scale transform around the ring center | 0 |
+| Ring quick menu (right-click a ring) | Same window and open motion as the tray menu: fade + 0.96→1 scale over FAST from the corner nearest the pointer (Reduced: fade only; None: immediate). Choosing Refresh closes it and replays that ring's launch (fade, rise, 0→used sweep); new data retargets from the current arc value. Other rings do not move. | as launch |
 | Ring hover halo | Soft brand-colored glow in its own cached layer under the ring; opacity fade over FAST, retargeted from its current value so rapid re-hover never jumps. Replaces the hard selection ring, which overflowed the 44-DIP bitmap and was clipped flat. Every ring layer has a 4-DIP transparent bleed. | 0 (1 draw per size, DPI and theme) |
 | Provider switch: glide and height | The popup window itself moves and resizes once per display frame over LAYOUT. The panel is drawn once at the larger height; a clip and a bottom cap (the same surface's bottom edge) give any shorter height. A compensating offset was rejected because the window bounds clip anything drawn outside them. | about 17 at 60 Hz (no redraw) |
 | Content crossfade | Old and new content visuals, opacity over FAST | 0 |

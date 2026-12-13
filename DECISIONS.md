@@ -1,5 +1,9 @@
 # Owner decisions
 
+## 2026-12-12 · right-click a ring to refresh it
+
+Supersedes "right-clicking the widget does nothing". Right-clicking a ring closes any open or pinned details and opens a small menu at the pointer with **Refresh <provider>** (disabled while that provider is refreshing) and a status line. Refresh runs that provider's normal refresh and replays only that ring's launch motion; the other ring does not animate. The menu opens with motion unless the effective motion mode is Reduced (fade only) or None (immediate). The tray menu keeps Refresh, Settings and Quit.
+
 ## 2026-12-12 · hover halo instead of a selection ring
 
 Owner brief: the hover emphasis ring showed a clipped edge. The hard brand-colored selection stroke is removed. Hover now shows a soft brand-colored halo that fades in and out (FAST, compositor opacity) together with the 1.05 scale. Ring layers get a 4-DIP transparent bleed and the stack padding grows from 4 to 6 DIP so neither the halo nor the scale is clipped at any ring size. No blur effect is used.

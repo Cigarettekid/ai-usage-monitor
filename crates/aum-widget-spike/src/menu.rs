@@ -6,6 +6,16 @@ use crate::paint::{
 };
 
 pub const MENU_W: f32 = 304.0;
+/// The ring's right-click quick menu is narrower.
+pub const RING_MENU_W: f32 = 228.0;
+
+/// Panel width in DIPs for a page, excluding shadow margins.
+pub fn width(page: Page) -> f32 {
+    match page {
+        Page::Ring(_) => RING_MENU_W,
+        _ => MENU_W,
+    }
+}
 const PAD: f32 = 6.0;
 const ITEM_H: f32 = 36.0;
 const SEG_H: f32 = 44.0;
@@ -19,6 +29,8 @@ pub enum Page {
     Main,
     Settings,
     Demo,
+    /// Right-click on a ring: quick actions for that provider.
+    Ring(aum_domain::ProviderId),
 }
 
 /// Owner review scenarios for `--motion-demo` (simulated data only).
@@ -69,6 +81,8 @@ impl Scenario {
 pub enum Action {
     RefreshClaude,
     RefreshCodex,
+    /// Refresh one provider from its ring menu and replay its launch reveal.
+    RefreshRing(aum_domain::ProviderId),
     Simulate,
     Theme(ThemeKind),
     Size(u32),
@@ -163,12 +177,12 @@ pub fn height(rows: &[Row]) -> f32 {
     2.0 * PAD + rows.iter().map(row_h).sum::<f32>()
 }
 
-fn row_rects(rows: &[Row], m: f32) -> Vec<Rect> {
+fn row_rects(rows: &[Row], m: f32, w: f32) -> Vec<Rect> {
     let mut y = m + PAD;
     rows.iter()
         .map(|r| {
             let h = row_h(r);
-            let out = rect(m + PAD, y, MENU_W - 2.0 * PAD, h);
+            let out = rect(m + PAD, y, w - 2.0 * PAD, h);
             y += h;
             out
         })
@@ -207,8 +221,9 @@ fn segment_rects(r: Rect, options: &[(String, Action, bool)]) -> Vec<Rect> {
 }
 
 /// Hit test in DIPs relative to the window (including shadow margin `m`).
-pub fn hit(rows: &[Row], m: f32, x: f32, y: f32) -> Option<Target> {
-    for (i, (row, r)) in rows.iter().zip(row_rects(rows, m)).enumerate() {
+/// `w` is the panel width (without margins).
+pub fn hit(rows: &[Row], m: f32, w: f32, x: f32, y: f32) -> Option<Target> {
+    for (i, (row, r)) in rows.iter().zip(row_rects(rows, m, w)).enumerate() {
         if y < r.y || y >= r.y + r.h || x < r.x || x >= r.x + r.w {
             continue;
         }
@@ -262,7 +277,7 @@ pub fn draw(p: &Painter, t: &Theme, rows: &[Row], hover: Option<Target>, w: f32,
     let m = shadow_margin(t);
     draw_panel(p, t, w, h, RADIUS);
     let hover_bg = alpha(t.text, if t.dark { 0.09 } else { 0.06 });
-    for (i, (row, r)) in rows.iter().zip(row_rects(rows, m)).enumerate() {
+    for (i, (row, r)) in rows.iter().zip(row_rects(rows, m, w - 2.0 * m)).enumerate() {
         match row {
             Row::Item {
                 icon,
@@ -447,19 +462,22 @@ mod tests {
         let rows = sample();
         let m = 0.0;
         // First item.
-        assert_eq!(hit(&rows, m, 40.0, PAD + 10.0), Some((0, None)));
+        assert_eq!(hit(&rows, m, MENU_W, 40.0, PAD + 10.0), Some((0, None)));
         // Separator is inert.
-        assert_eq!(hit(&rows, m, 40.0, PAD + ITEM_H + 4.0), None);
+        assert_eq!(hit(&rows, m, MENU_W, 40.0, PAD + ITEM_H + 4.0), None);
         // Segmented row: rightmost segment.
         let seg_y = PAD + ITEM_H + SEP_H + SEG_H / 2.0;
-        assert_eq!(hit(&rows, m, MENU_W - 30.0, seg_y), Some((2, Some(2))));
+        assert_eq!(
+            hit(&rows, m, MENU_W, MENU_W - 30.0, seg_y),
+            Some((2, Some(2)))
+        );
         assert_eq!(
             action(&rows, (2, Some(0))),
             Some(Action::Theme(ThemeKind::Light))
         );
         // Disabled item cannot be hit or targeted.
         assert_eq!(
-            hit(&rows, m, 40.0, PAD + ITEM_H + SEP_H + SEG_H + 10.0),
+            hit(&rows, m, MENU_W, 40.0, PAD + ITEM_H + SEP_H + SEG_H + 10.0),
             None
         );
         assert_eq!(

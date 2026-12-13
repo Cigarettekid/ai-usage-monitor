@@ -1,5 +1,9 @@
 # Latest handover
 
+## 2026-12-12 · Claude · ring right-click menu
+
+Owner request. `ring_proc` WM_RBUTTONUP → `ring_menu(i)`: unpin, hide the popup, `open_menu(Page::Ring(p))`. `menu::Page::Ring`, `Action::RefreshRing`, `menu::width(page)` (quick menu 228 DIP). `refresh_ring` refreshes that provider and calls `launch(i)` for that ring only. Review aid: `--menu --menu-page claude|codex`. Covered in the ignored `demo_window_controls` test.
+
 ## 2026-12-12 · Claude · hover halo
 
 Owner brief: the hover ring was clipped. Root cause: the selection stroke (r 21.9 + 0.65 half-width = 22.55 DIP) exceeded the ring bitmap's 22-DIP half-size, and it switched on and off as a hard stroke in the static layer. Fix in `paint.rs` / `main.rs`: `RING_BLEED` 4 DIP on every ring layer, `STACK_PAD` 6, `draw_ring_halo` in a separate cached visual under the static layer with a retargeting opacity fade (`halo_fade`). Checked in dark, light and glass. Idle unchanged (0.0000% CPU, 7.9 MB private).
