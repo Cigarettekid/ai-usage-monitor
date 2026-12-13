@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-13)
+Pre-1.0 release of the standalone widget. Unsigned. Package: `release\v0.3.0\`.
 - Elapsed-time markers on both rings (I-004e): Radial tick (default), Small dot or Cutout, with an on/off switch and a preview in Settings → Appearance. They sweep from 12 o'clock together with the arcs at startup and on manual refresh, and move at minute boundaries.
 
 ## 0.2.0 (2026-12-12)

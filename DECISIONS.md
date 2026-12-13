@@ -1,5 +1,9 @@
 # Owner decisions
 
+## 2026-12-13 · release v0.3.0
+
+The owner reviewed the elapsed markers ("looks good") and approved merging I-004e and publishing a new release. It is **v0.3.0**: a new feature on 0.x, published on GitHub Releases like v0.2.0.
+
 ## 2026-12-13 · elapsed-time markers on the rings (I-004e)
 
 The owner approved elapsed-time markers on both rings of every provider, with these choices:

@@ -1,4 +1,4 @@
-AI Usage Monitor 0.2.0 (Windows x64)
+AI Usage Monitor 0.3.0 (Windows x64)
 ====================================
 
 A small always-on-top widget that shows how much of your Claude Code and
@@ -28,6 +28,10 @@ Use
 ---
 - Rings show USED quota: orange = Claude, green = Codex; outer arc = five
   hours, inner arc = week.
+- The small mark on each ring is the elapsed-time marker: how far
+  the current five-hour or weekly period has gone. If the arc is past
+  the mark, you are using quota faster than time is passing. It is hidden
+  when the timing of the period is not known.
 - Hover a ring: it grows and, after a short pause, shows details.
 - Left-click a ring: pin or unpin its details. Escape closes them after
   you click inside the details.
@@ -43,6 +47,8 @@ Settings (tray icon right-click -> Settings)
   its /usage check shares Claude's rate limit and may fail.
 - Widget size, theme (Light, Dark, Glass), motion (Full, Reduced, None),
   warning style, edge snap, Low Resource Mode.
+- Elapsed-time markers: on or off, and the style (Radial tick, Small dot,
+  Cutout) with a preview.
 - Follow Windows animations: on by default. Turn it off to animate only this
   widget when Windows animation effects are off. Other apps are unaffected.
 
