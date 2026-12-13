@@ -103,6 +103,16 @@ No overshoot, springs or bounces.
 - Hover changes only the scale and the halo opacity, and never touches the arcs.
 - Launch runs once per process and per newly added provider.
 
+### Elapsed markers (I-004e)
+Each ring carries two elapsed-cycle markers (outer = five hours, inner = weekly), drawn in the arc layer.
+- **Sweep:** launch, provider addition and manual refresh build all four tweens (two arcs and two markers) from one template: same start, delay, duration (LAUNCH) and curve (EASE_OUT), `from` = 0. Markers therefore start at 12 o'clock and arrive with the arcs. The startup stagger delays the whole ring.
+- **Repeated refresh:** a manual refresh while that ring's sweep is running is ignored, so the sweep is never restarted or queued.
+- **Data update:** a marker moves only when its cycle position changed by at least `MARK_STEP` (0.002 turn), retargeting from the value on screen with `progress_duration`. On a confirmed reset it uses the arc's RESET / EASE_IN_OUT at the same instant.
+- **Time passing:** the existing minute wake (`T_MINUTE`) now also runs while a marker is shown and the widget is visible. Each tick places moves under `MARK_GLIDE` (0.005 turn ≈ 1.8°) in one redraw and glides larger ones. A five-hour marker moves about 1.2° per minute; a weekly one moves about every 10 minutes. No timer runs when markers are off or none is shown.
+- **Hidden marker:** awaiting a reset, a rolling or unknown cycle, or a missing window hides the marker. When it comes back without a confirmed reset, it is placed, not swept.
+- **Style change:** the old and new looks crossfade in the arc layer over NORMAL (EASE_IN_OUT); turning markers on or off fades them. Positions are untouched.
+- **Fullscreen exit and showing the widget again** place markers at the current time without a sweep.
+
 ### Drag
 `Press → (past the drag threshold) Dragging → Release → Snap? → Idle`
 - **Press** cancels any pending hover intent.
@@ -129,6 +139,7 @@ No overshoot, springs or bounces.
 6. Escape bypasses the grace period.
 7. A theme change during a transition keeps every value and only crossfades the surfaces.
 8. Fullscreen cancels every animation and the frame pump. Restoring fades in at the current values and never replays the launch.
+9. Elapsed markers follow rules 1–8 with their arcs. A repeated manual refresh during a sweep lets the sweep finish.
 
 ## 7. Motion modes
 `effective = min(user mode, Windows "Show animations", Low Resource override)`, where Full > Reduced > None.
@@ -174,11 +185,12 @@ No overshoot, springs or bounces.
   - warning crossing;
   - provider add and remove;
   - theme change;
-  - fullscreen hide and restore.
+  - fullscreen hide and restore;
+  - manual refresh of one ring, rapid repeated refresh, next elapsed marker style, time passes (markers move).
 - **Replay** repeats the last scenario.
 - **Stop** cancels every running animation and leaves the widget idle.
 - **Override Windows setting** (review only) shows motion even when Windows animation effects are off.
-- **Review aids:** `--scenario N` runs scenario N (0–9) at startup; `--menu --menu-page settings|demo` opens a menu page; `--log-frames FILE` appends the frame count and duration of each frame-pump run.
+- **Review aids:** `--scenario N` runs scenario N (0–13) at startup; `--marker tick|dot|cutout|off` sets the marker style for one run without saving it; `--menu --menu-page settings|demo` opens a menu page; `--log-frames FILE` appends the frame count and duration of each frame-pump run.
 
 ## 11. Performance
 Measured 2026-12-12 on the owner's PC (WARP renderer, 270 Hz monitor, release build):

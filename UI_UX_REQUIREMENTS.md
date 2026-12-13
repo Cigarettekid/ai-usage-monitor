@@ -6,6 +6,8 @@
 - Reference: assets/claude_usage_reference.png. Preserve the visual principle, not necessarily exact styling.
 - Each provider shows detected plan and all relevant quota windows. Each bar uses fill for percent consumed and a thin marker for percent of cycle elapsed. Display reset date/time and elapsed duration (e.g. Now: 12 min of 5 hr, Now: day 5 of 7). Percent remaining may be secondary, clearly labeled.
 
+- 2026-12-13 (owner-approved): both circular rings also show the elapsed-cycle marker in a selectable style (Radial tick default, Small dot, Cutout; on/off), animated in step with the quota arcs. See [decisions](DECISIONS.md).
+
 ## Suggested design defaults (owner review)
 - Always on top of normal windows, non-focus-stealing, 32–48 logical pixel icon, compact dark popup; planner may propose alternatives.
 - One group per connected provider: outer five-hour ring, inner weekly ring, provider icon centered. Never average quotas. Distinguish unknown/stale states. Adapt or omit rings for other quota semantics; show all supported windows in popup.

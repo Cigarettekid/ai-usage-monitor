@@ -83,6 +83,8 @@ Keep separate manual visibility, fullscreen suppression and resource mode flags.
 | Dark | #1B1D22 / #F5F7FA | #55ABFF / two-tone black and white |
 | Transparent / Frosted Glass | System backdrop where supported, opaque text panel | Match system light or dark palette |
 
+**Ring elapsed markers (I-004e, owner-approved 2026-12-13).** Each ring shows where the current cycle is: Radial tick (default; a short line crossing the stroke), Small dot (on the stroke) or Cutout (a notch in the stroke with a hairline). Every style is two-tone: a surface-colored edge under a text-colored line or dot. That keeps it readable on the brand arc and on the empty track, in Light, Dark and Glass. Markers stay inside the 21-DIP disc, so they never reach the hover-halo bleed. They are hidden without a trusted cycle. Settings → Appearance has the on/off switch and a three-style picker with a preview drawn at the ring's stroke width.
+
 Use a distinct tick extending above and below the bar, labels and shapes alongside color, a visible focus outline, system text scaling and high-contrast system colors. Validate text contrast ≥4.5:1 and meaningful graphics ≥3:1. Try [DWM system backdrops](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type) on compatible surfaces only. DWM backdrops may render their inactive fallback on windows that never activate, which this popup never does. The I-004 spike checks this. If incompatible with the window style, OS, transparency preference or performance gate, fall back to a tinted solid surface with an explanation in settings. Never sample the desktop for blur.
 
 **P-007 · provider settings (revision 2).** Settings get one section per provider.

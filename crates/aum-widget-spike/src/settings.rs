@@ -89,6 +89,38 @@ impl WarnStyle {
     }
 }
 
+/// Elapsed-time marker drawn on each ring (owner request, I-004e).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MarkerStyle {
+    /// A thin radial line crossing the ring.
+    Tick,
+    /// A small dot on the ring.
+    Dot,
+    /// A contrasting notch in the ring with a thin centre line.
+    Cutout,
+}
+
+impl MarkerStyle {
+    pub const ALL: [MarkerStyle; 3] = [MarkerStyle::Tick, MarkerStyle::Dot, MarkerStyle::Cutout];
+    pub fn label(self) -> &'static str {
+        match self {
+            MarkerStyle::Tick => "Radial tick",
+            MarkerStyle::Dot => "Small dot",
+            MarkerStyle::Cutout => "Cutout",
+        }
+    }
+    fn key(self) -> &'static str {
+        match self {
+            MarkerStyle::Tick => "tick",
+            MarkerStyle::Dot => "dot",
+            MarkerStyle::Cutout => "cutout",
+        }
+    }
+    fn parse(s: &str) -> Option<MarkerStyle> {
+        MarkerStyle::ALL.into_iter().find(|m| m.key() == s)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
     pub claude_interval: Interval,
@@ -105,6 +137,9 @@ pub struct Settings {
     /// Follow Windows "Animation effects". Off = this widget animates per its
     /// own Motion setting; Windows and other apps are never changed.
     pub follow_windows: bool,
+    /// Elapsed-time markers on the rings.
+    pub show_markers: bool,
+    pub marker_style: MarkerStyle,
 }
 
 impl Default for Settings {
@@ -120,6 +155,8 @@ impl Default for Settings {
             motion: MotionMode::Full,
             low_resource: false,
             follow_windows: true,
+            show_markers: true,
+            marker_style: MarkerStyle::Tick,
         }
     }
 }
@@ -161,6 +198,8 @@ impl Settings {
                 "motion" => s.motion = MotionMode::from_key(v).unwrap_or(s.motion),
                 "low_resource" => s.low_resource = v == "1",
                 "follow_windows" => s.follow_windows = v != "0",
+                "elapsed_markers" => s.show_markers = v != "0",
+                "marker_style" => s.marker_style = MarkerStyle::parse(v).unwrap_or(s.marker_style),
                 _ => {}
             }
         }
@@ -169,7 +208,7 @@ impl Settings {
 
     pub fn serialize(&self) -> String {
         format!(
-            "claude_interval={}\ncodex_interval={}\nclaude_custom={}\ncodex_custom={}\nedge_snap={}\nwarning_style={}\nwarning_at={}\nmotion={}\nlow_resource={}\nfollow_windows={}\n",
+            "claude_interval={}\ncodex_interval={}\nclaude_custom={}\ncodex_custom={}\nedge_snap={}\nwarning_style={}\nwarning_at={}\nmotion={}\nlow_resource={}\nfollow_windows={}\nelapsed_markers={}\nmarker_style={}\n",
             self.claude_interval.key(),
             self.codex_interval.key(),
             self.claude_custom,
@@ -180,6 +219,8 @@ impl Settings {
             self.motion.key(),
             self.low_resource as u8,
             self.follow_windows as u8,
+            self.show_markers as u8,
+            self.marker_style.key(),
         )
     }
 
@@ -223,6 +264,8 @@ mod tests {
         assert_eq!(s.warn_at, 90.0);
         assert!(!s.low_resource);
         assert!(s.follow_windows);
+        assert!(s.show_markers);
+        assert_eq!(s.marker_style, MarkerStyle::Tick);
     }
 
     #[test]
@@ -238,12 +281,25 @@ mod tests {
             motion: MotionMode::Reduced,
             low_resource: true,
             follow_windows: false,
+            show_markers: false,
+            marker_style: MarkerStyle::Cutout,
         };
         assert_eq!(Settings::parse(&s.serialize()), s);
         let bad = Settings::parse(
             "claude_interval=0\ncodex_interval=9999\nmotion=wild\nwarning_at=5\ngarbage\n",
         );
         assert_eq!(bad, Settings::default());
+        for m in MarkerStyle::ALL {
+            let s = Settings {
+                marker_style: m,
+                ..Settings::default()
+            };
+            assert_eq!(Settings::parse(&s.serialize()).marker_style, m);
+        }
+        assert_eq!(
+            Settings::parse("marker_style=spiral\n").marker_style,
+            MarkerStyle::Tick
+        );
     }
 
     #[test]

@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Elapsed-time markers on both rings (I-004e): Radial tick (default), Small dot or Cutout, with an on/off switch and a preview in Settings → Appearance. They sweep from 12 o'clock together with the arcs at startup and on manual refresh, and move at minute boundaries.
+
 ## 0.2.0 (2026-12-12)
 Pre-1.0 release of the standalone widget (owner decision: stay on 0.x until the V1.0 checklist passes). Unsigned. Package: `release\v0.2.0\`.
 - Fix: the pin and clock badges on a ring are drawn above the arcs, so Claude's arc no longer covers the pin badge.

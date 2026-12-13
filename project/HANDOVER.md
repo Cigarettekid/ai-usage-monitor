@@ -1,5 +1,26 @@
 # Latest handover
 
+## 2026-12-13 · Claude · I-004e ring elapsed markers
+
+Owner brief (approved): elapsed-time markers on both rings, three styles, synchronized sweep. Branch **feat/I-004e-ring-elapsed-markers** from dev (75752c3); not merged, not pushed. Owner's untracked `assets/icons/` untouched.
+- **Done:**
+  - styles and settings (saved);
+  - Settings → Appearance switch and picker with preview;
+  - one-clock sweep for arcs and markers;
+  - single-provider refresh;
+  - a repeated refresh no longer restarts a running sweep;
+  - minute-boundary marker movement on the existing `T_MINUTE` wake;
+  - reset and hidden-marker rules;
+  - style crossfade;
+  - bar tick follows the marker;
+  - four new `--motion-demo` scenarios and a `--marker` flag.
+- **Checks:** fmt, clippy `-D warnings`, 64 unit tests, ignored `demo_window_controls` (extended with marker cases) all pass. Screenshots in three themes. Benchmark: arc frame median 0.10 ms. Idle 0.0 ms CPU over 125 s.
+- **Records:** [results](reviews/2026-12-13-I-004e-results.md), [decision](../DECISIONS.md), [motion spec](../docs/MOTION_DESIGN.md) Rings › Elapsed markers, acceptance A12b.
+- **Next:**
+  1. Owner reviews look and feel.
+  2. DPI 150/200%, other sizes, 60 Hz, glass on a light system.
+  3. Owner approval to merge to dev.
+
 ## 2026-12-12 · Claude · release folders
 
 Owner request: keep every release. `release\package.ps1 [-Label x] [-Force]` reads the workspace version from Cargo.toml, builds with `AUM_RELEASE_LABEL`, and writes `release\v<version>[-label]\` (zip, .sha256, unzipped app); it refuses an existing folder and appends to `release/RELEASES.md`. `build.rs` now generates the resource script (version from Cargo, label in ProductVersion); `icon/app.rc` removed. `/release/v*/` is git-ignored; `dist\` retired (0.1.0 preview moved to `release\v0.1.0-preview\`). For V1.0: set version 1.0.0, run the script, tag after approval.
