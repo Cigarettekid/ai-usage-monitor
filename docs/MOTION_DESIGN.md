@@ -154,9 +154,9 @@ No overshoot, springs or bounces.
 - **Configurable warning style** (menu): End-cap (default), Full arc, or Off.
 
 ## 9. Refresh interval setting
-- **Intervals:** each provider has 5, 10 or 15 minutes, or Manual. The defaults are 5 minutes for both providers.
-- **Saved to:** `%LOCALAPPDATA%\AI Usage Monitor\settings.txt`.
-- **Short Claude intervals:** choosing 5 or 10 minutes shows a warning in the menu. Each refresh runs Claude Code's `/usage`, which shares its rate limit with the owner's own `/usage`; short intervals can cause "rate limited" results.
+- **Choices:** each provider has 1, 5, 10 or 15 minutes, Custom (typed minutes, 1–1440, with − and + buttons) or Manual. The default is 5 minutes for both providers.
+- **Saved to:** `%LOCALAPPDATA%\AI Usage Monitor\settings.txt`, including the last typed value.
+- **Short Claude intervals:** under 5 minutes, a red warning appears under Claude's buttons. Each refresh runs Claude Code's `/usage`, which shares its rate limit with the owner's own `/usage`, so checks may fail.
 - **Paused:** scheduled refreshes do not run while the widget is hidden for fullscreen or Low Resource Mode is on. Manual refresh always works.
 - **Visual interaction never triggers a refresh.**
 - **Resilience:** back-off, cooldown and the circuit breaker are a separate task before V1.0.

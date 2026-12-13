@@ -5,7 +5,7 @@ use crate::paint::{
     Painter, Rect, TextStyle, Theme, ThemeKind, alpha, draw_panel, rect, shadow_margin,
 };
 
-pub const MENU_W: f32 = 272.0;
+pub const MENU_W: f32 = 304.0;
 const PAD: f32 = 6.0;
 const ITEM_H: f32 = 36.0;
 const SEG_H: f32 = 44.0;
@@ -77,6 +77,12 @@ pub enum Action {
     Warn(crate::settings::WarnStyle),
     ClaudeEvery(crate::settings::Interval),
     CodexEvery(crate::settings::Interval),
+    /// Select the typed-minutes interval for a provider.
+    Custom(aum_domain::ProviderId),
+    /// −/+ on the typed minutes.
+    Step(aum_domain::ProviderId, i32),
+    /// Focus the minutes field for typing.
+    Edit(aum_domain::ProviderId),
     ToggleSnap,
     ToggleLowResource,
     ToggleFollowWindows,
@@ -100,6 +106,9 @@ impl Action {
                 | Action::Warn(_)
                 | Action::ClaudeEvery(_)
                 | Action::CodexEvery(_)
+                | Action::Custom(_)
+                | Action::Step(..)
+                | Action::Edit(_)
                 | Action::ToggleSnap
                 | Action::ToggleLowResource
                 | Action::ToggleFollowWindows
@@ -121,8 +130,17 @@ pub enum Row {
     Segmented {
         options: Vec<(String, Action, bool)>,
     },
+    /// "Every [−] [ 30 ] [+] min": segments 0 = −, 1 = field, 2 = +.
+    Stepper {
+        label: String,
+        value: String,
+        editing: bool,
+        actions: [Action; 3],
+    },
     Label(String),
     Note(String),
+    /// A note drawn in the danger color.
+    Warn(String),
     Separator,
 }
 
@@ -134,7 +152,8 @@ fn row_h(r: &Row) -> f32 {
         Row::Item { .. } => ITEM_H,
         Row::Segmented { .. } => SEG_H,
         Row::Label(_) => LABEL_H,
-        Row::Note(_) => NOTE_H,
+        Row::Note(_) | Row::Warn(_) => NOTE_H,
+        Row::Stepper { .. } => ITEM_H,
         Row::Separator => SEP_H,
     }
 }
@@ -156,17 +175,33 @@ fn row_rects(rows: &[Row], m: f32) -> Vec<Rect> {
         .collect()
 }
 
-fn segment_rects(r: Rect, n: usize) -> Vec<Rect> {
+/// −, field and + boxes of a stepper row, right-aligned before the unit.
+fn stepper_rects(r: Rect) -> [Rect; 3] {
+    let (b, f, gap, unit) = (28.0, 60.0, 6.0, 34.0);
+    let right = r.x + r.w - unit;
+    let y = r.y + (r.h - b) / 2.0;
+    let plus = rect(right - b, y, b, b);
+    let field = rect(plus.x - gap - f, y, f, b);
+    let minus = rect(field.x - gap - b, y, b, b);
+    [minus, field, plus]
+}
+
+/// Segment boxes, widths weighted by label length so long labels get room.
+fn segment_rects(r: Rect, options: &[(String, Action, bool)]) -> Vec<Rect> {
     let inner = rect(r.x + 8.0, r.y + 6.0, r.w - 16.0, r.h - 12.0);
-    let w = (inner.w - 4.0) / n as f32;
-    (0..n)
-        .map(|i| {
-            rect(
-                inner.x + 2.0 + i as f32 * w,
-                inner.y + 2.0,
-                w,
-                inner.h - 4.0,
-            )
+    let weights: Vec<f32> = options
+        .iter()
+        .map(|o| o.0.chars().count().max(2) as f32 + 3.0)
+        .collect();
+    let total: f32 = weights.iter().sum();
+    let mut x = inner.x + 2.0;
+    weights
+        .iter()
+        .map(|wt| {
+            let w = (inner.w - 4.0) * wt / total;
+            let out = rect(x, inner.y + 2.0, w, inner.h - 4.0);
+            x += w;
+            out
         })
         .collect()
 }
@@ -179,9 +214,13 @@ pub fn hit(rows: &[Row], m: f32, x: f32, y: f32) -> Option<Target> {
         }
         return match row {
             Row::Item { enabled: true, .. } => Some((i, None)),
-            Row::Segmented { options } => segment_rects(r, options.len())
+            Row::Segmented { options } => segment_rects(r, options)
                 .iter()
                 .position(|s| x >= s.x && x < s.x + s.w)
+                .map(|k| (i, Some(k))),
+            Row::Stepper { .. } => stepper_rects(r)
+                .iter()
+                .position(|s| x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h)
                 .map(|k| (i, Some(k))),
             _ => None,
         };
@@ -200,6 +239,7 @@ pub fn action(rows: &[Row], t: Target) -> Option<Action> {
             None,
         ) => Some(*action),
         (Row::Segmented { options }, Some(k)) => options.get(k).map(|o| o.1),
+        (Row::Stepper { actions, .. }, Some(k)) => actions.get(k).copied(),
         _ => None,
     }
 }
@@ -211,6 +251,7 @@ pub fn targets(rows: &[Row]) -> Vec<Target> {
         match r {
             Row::Item { enabled: true, .. } => out.push((i, None)),
             Row::Segmented { options } => out.extend((0..options.len()).map(|k| (i, Some(k)))),
+            Row::Stepper { .. } => out.extend((0..3).map(|k| (i, Some(k)))),
             _ => {}
         }
     }
@@ -271,10 +312,8 @@ pub fn draw(p: &Painter, t: &Theme, rows: &[Row], hover: Option<Target>, w: f32,
             Row::Segmented { options } => {
                 let inner = rect(r.x + 8.0, r.y + 6.0, r.w - 16.0, r.h - 12.0);
                 p.fill_round(inner, 9.0, alpha(t.text, if t.dark { 0.07 } else { 0.05 }));
-                for (k, (s, (label, _, selected))) in segment_rects(r, options.len())
-                    .iter()
-                    .zip(options)
-                    .enumerate()
+                for (k, (s, (label, _, selected))) in
+                    segment_rects(r, options).iter().zip(options).enumerate()
                 {
                     if *selected {
                         p.fill_round(
@@ -303,6 +342,53 @@ pub fn draw(p: &Painter, t: &Theme, rows: &[Row], hover: Option<Target>, w: f32,
                     s,
                     rect(r.x + 10.0, r.y + 4.0, r.w - 20.0, r.h - 4.0),
                     &TextStyle::new(11.5, alpha(t.text, 0.55)).semibold(),
+                );
+            }
+            Row::Stepper {
+                label,
+                value,
+                editing,
+                ..
+            } => {
+                p.text(
+                    label,
+                    rect(r.x + 10.0, r.y, r.w * 0.4, r.h),
+                    &TextStyle::new(13.0, t.text),
+                );
+                let boxes = stepper_rects(r);
+                let fill = alpha(t.text, if t.dark { 0.07 } else { 0.05 });
+                for (k, (b, glyph)) in boxes.iter().zip(["−", "", "+"]).enumerate() {
+                    let hovered = hover == Some((i, Some(k)));
+                    p.fill_round(*b, 7.0, if hovered { hover_bg } else { fill });
+                    if k == 1 {
+                        if *editing {
+                            p.edge_round(*b, 7.0, t.accent, 1.5);
+                        }
+                        let shown = if *editing {
+                            format!("{value}|")
+                        } else {
+                            value.clone()
+                        };
+                        p.text(
+                            &shown,
+                            *b,
+                            &TextStyle::new(13.0, t.text).semibold().center().tabular(),
+                        );
+                    } else {
+                        p.text(glyph, *b, &TextStyle::new(15.0, t.text).center());
+                    }
+                }
+                p.text(
+                    "min",
+                    rect(r.x + r.w - 30.0, r.y, 30.0, r.h),
+                    &TextStyle::new(12.5, t.muted()),
+                );
+            }
+            Row::Warn(s) => {
+                p.text(
+                    s,
+                    rect(r.x + 10.0, r.y, r.w - 20.0, r.h),
+                    &TextStyle::new(11.5, t.danger).semibold(),
                 );
             }
             Row::Note(s) => {

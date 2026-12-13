@@ -60,8 +60,8 @@ use windows::Win32::UI::HiDpi::{
     MDT_EFFECTIVE_DPI, SetProcessDpiAwarenessContext,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_DOWN, VK_ESCAPE,
-    VK_RETURN, VK_SPACE, VK_UP,
+    ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_BACK, VK_DOWN,
+    VK_ESCAPE, VK_RETURN, VK_SPACE, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, PCWSTR, w};
@@ -77,7 +77,7 @@ use crate::motion::{
 use crate::paint::{
     ArcSpec, Painter, PopupSpec, RING_GAP, RING_SIZE, StaticSpec, Theme, ThemeKind, Track,
 };
-use crate::settings::{INTERVALS, Interval, Settings, WarnStyle};
+use crate::settings::{Interval, PRESETS, Settings, WarnStyle, clamp_minutes};
 
 const WM_APP_DATA: u32 = WM_APP + 1;
 const WM_APP_FRAME: u32 = WM_APP + 2;
@@ -259,6 +259,8 @@ struct App {
     /// Hidden from the tray icon or menu; monitoring continues.
     manual_hidden: bool,
     tray: tray::Tray,
+    /// Minutes being typed into a menu field: (provider, digits).
+    menu_edit: Option<(ProviderId, String)>,
     live: bool,
     demo: Option<Demo>,
     mailbox: Mailbox,
@@ -762,6 +764,7 @@ fn create_app(
         hidden_fullscreen: false,
         manual_hidden: false,
         tray: tray::Tray::new(ring_hwnd, WM_APP_TRAY),
+        menu_edit: None,
         live: mode.live,
         demo: mode.motion_demo.then(|| Demo {
             override_system: !system_animations_enabled(),
@@ -2926,23 +2929,8 @@ impl App {
                 .map(|w| (w.label().to_string(), Action::Warn(w), st.warn_style == w))
                 .collect(),
         });
-        rows.push(Row::Label("Claude refresh (/usage)".into()));
-        rows.push(Row::Segmented {
-            options: INTERVALS
-                .into_iter()
-                .map(|i| (i.label(), Action::ClaudeEvery(i), st.claude_interval == i))
-                .collect(),
-        });
-        if let Some(lines) = settings::claude_interval_warning(st.claude_interval) {
-            rows.extend(lines.map(|l| Row::Note(l.into())));
-        }
-        rows.push(Row::Label("Codex refresh".into()));
-        rows.push(Row::Segmented {
-            options: INTERVALS
-                .into_iter()
-                .map(|i| (i.label(), Action::CodexEvery(i), st.codex_interval == i))
-                .collect(),
-        });
+        rows.extend(self.interval_rows(ProviderId::Claude));
+        rows.extend(self.interval_rows(ProviderId::Codex));
         rows.push(Row::Separator);
         rows.push(Self::toggle(
             '\u{E8A7}',
@@ -2957,6 +2945,88 @@ impl App {
             st.low_resource,
         ));
         rows
+    }
+
+    /// "1 | 5 | 10 | 15 | Custom | Manual" (minutes), a typed-minutes field when
+    /// Custom is selected, and a red warning for Claude below 5 minutes.
+    fn interval_rows(&self, p: ProviderId) -> Vec<Row> {
+        let (current, custom) = self.interval_of(p);
+        let every = |i: Interval| match p {
+            ProviderId::Claude => Action::ClaudeEvery(i),
+            ProviderId::Codex => Action::CodexEvery(i),
+        };
+        let mut options: Vec<(String, Action, bool)> = PRESETS
+            .into_iter()
+            .map(|m| {
+                let i = Interval::Minutes(m);
+                (m.to_string(), every(i), current == i)
+            })
+            .collect();
+        options.push(("Custom".into(), Action::Custom(p), current.is_custom()));
+        options.push((
+            "Manual".into(),
+            every(Interval::Manual),
+            current == Interval::Manual,
+        ));
+        let title = match p {
+            ProviderId::Claude => "Claude refresh, minutes (/usage)",
+            ProviderId::Codex => "Codex refresh, minutes",
+        };
+        let mut rows = vec![Row::Label(title.into()), Row::Segmented { options }];
+        if current.is_custom() {
+            let editing = self.menu_edit.as_ref().filter(|(q, _)| *q == p);
+            rows.push(Row::Stepper {
+                label: "Every".into(),
+                value: editing.map_or(custom.to_string(), |(_, t)| t.clone()),
+                editing: editing.is_some(),
+                actions: [Action::Step(p, -1), Action::Edit(p), Action::Step(p, 1)],
+            });
+        }
+        if p == ProviderId::Claude
+            && let Some(lines) = settings::claude_interval_warning(current)
+        {
+            rows.extend(lines.map(|l| Row::Warn(l.into())));
+        }
+        rows
+    }
+
+    fn interval_of(&self, p: ProviderId) -> (Interval, u32) {
+        match p {
+            ProviderId::Claude => (self.settings.claude_interval, self.settings.claude_custom),
+            ProviderId::Codex => (self.settings.codex_interval, self.settings.codex_custom),
+        }
+    }
+
+    fn set_interval(&mut self, p: ProviderId, i: Interval) {
+        match p {
+            ProviderId::Claude => {
+                self.settings.claude_interval = i;
+                self.claude_note = format!("Claude · /usage {}", every_label(i));
+            }
+            ProviderId::Codex => self.settings.codex_interval = i,
+        }
+        self.save_settings();
+        self.schedule_refresh();
+        self.refresh_open_popup();
+    }
+
+    /// Typed or stepped minutes: remembered as the custom value and applied.
+    fn set_custom(&mut self, p: ProviderId, minutes: u32) {
+        let m = clamp_minutes(minutes);
+        match p {
+            ProviderId::Claude => self.settings.claude_custom = m,
+            ProviderId::Codex => self.settings.codex_custom = m,
+        }
+        self.set_interval(p, Interval::Minutes(m));
+    }
+
+    /// Ends typing: a valid number is applied, an empty field changes nothing.
+    fn commit_edit(&mut self) {
+        if let Some((p, text)) = self.menu_edit.take()
+            && let Ok(m) = text.parse::<u32>()
+        {
+            self.set_custom(p, m);
+        }
     }
 
     fn demo_rows(&self) -> Vec<Row> {
@@ -3128,6 +3198,7 @@ impl App {
         if !self.menu.visible {
             return;
         }
+        self.commit_edit();
         self.menu.visible = false;
         // SAFETY: our window.
         unsafe {
@@ -3139,6 +3210,10 @@ impl App {
     }
 
     fn invoke_menu(&mut self, act: Action) {
+        // Any other control ends typing (and applies a valid number).
+        if !matches!(act, Action::Edit(_) | Action::Custom(_)) {
+            self.commit_edit();
+        }
         if act.keeps_menu() {
             self.perform(act);
             self.refresh_menu();
@@ -3183,19 +3258,23 @@ impl App {
                 self.render_rings();
                 self.refresh_open_popup();
             }
-            Action::ClaudeEvery(i) => {
-                self.settings.claude_interval = i;
-                self.claude_note = format!("Claude · /usage {}", every_label(i));
-                self.save_settings();
-                self.schedule_refresh();
-                self.refresh_open_popup();
+            Action::ClaudeEvery(i) => self.set_interval(ProviderId::Claude, i),
+            Action::CodexEvery(i) => self.set_interval(ProviderId::Codex, i),
+            Action::Custom(p) => {
+                let (_, custom) = self.interval_of(p);
+                self.set_custom(p, custom);
+                // Ready to type right away.
+                self.menu_edit = Some((p, String::new()));
             }
-            Action::CodexEvery(i) => {
-                self.settings.codex_interval = i;
-                self.save_settings();
-                self.schedule_refresh();
-                self.refresh_open_popup();
+            Action::Step(p, d) => {
+                let (current, custom) = self.interval_of(p);
+                let base = match current {
+                    Interval::Minutes(m) => m,
+                    Interval::Manual => custom,
+                };
+                self.set_custom(p, (base as i64 + d as i64).max(1) as u32);
             }
+            Action::Edit(p) => self.menu_edit = Some((p, String::new())),
             Action::ToggleSnap => {
                 self.settings.edge_snap = !self.settings.edge_snap;
                 self.save_settings();
@@ -3580,6 +3659,34 @@ extern "system" fn menu_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 with_app(|a| a.close_menu());
             }
         }
+        WM_CHAR => {
+            with_app(|a| {
+                if let Some((_, text)) = a.menu_edit.as_mut()
+                    && let Some(c) = char::from_u32(wp.0 as u32)
+                    && c.is_ascii_digit()
+                    && text.len() < 4
+                {
+                    text.push(c);
+                    a.refresh_menu();
+                }
+            });
+        }
+        WM_KEYDOWN if with_app(|a| a.menu_edit.is_some()).unwrap_or(false) => {
+            // Typing minutes: Enter applies, Escape cancels, Backspace deletes.
+            with_app(|a| {
+                let key = wp.0 as u16;
+                if key == VK_RETURN.0 {
+                    a.commit_edit();
+                } else if key == VK_ESCAPE.0 {
+                    a.menu_edit = None;
+                } else if key == VK_BACK.0
+                    && let Some((_, text)) = a.menu_edit.as_mut()
+                {
+                    text.pop();
+                }
+                a.refresh_menu();
+            });
+        }
         WM_KEYDOWN => {
             with_app(|a| {
                 let key = wp.0 as u16;
@@ -3695,19 +3802,29 @@ mod interaction_tests {
             )));
             a.live = false;
             a.claude_busy = false;
-            // Short Claude intervals warn in Settings.
+            // Claude below 5 minutes shows a red warning in Settings.
             a.menu.page = Page::Settings;
+            assert!(!a.menu_rows().iter().any(|r| matches!(r, Row::Warn(_))));
+            a.perform(Action::ClaudeEvery(Interval::Minutes(1)));
+            assert!(a.menu_rows().iter().any(|r| matches!(r, Row::Warn(_))));
+            // Custom: typed minutes apply on commit; 4 min also warns.
+            a.perform(Action::Custom(ProviderId::Claude));
+            a.menu_edit = Some((ProviderId::Claude, "4".into()));
+            a.commit_edit();
+            assert_eq!(a.settings.claude_interval, Interval::Minutes(4));
             assert!(
                 a.menu_rows()
                     .iter()
-                    .any(|r| matches!(r, Row::Note(n) if n.contains("rate")))
+                    .any(|r| matches!(r, Row::Stepper { .. }))
             );
+            assert!(a.menu_rows().iter().any(|r| matches!(r, Row::Warn(_))));
+            a.perform(Action::Step(ProviderId::Claude, 1));
+            assert_eq!(a.settings.claude_interval, Interval::Minutes(5));
+            assert!(!a.menu_rows().iter().any(|r| matches!(r, Row::Warn(_))));
+            a.perform(Action::CodexEvery(Interval::Minutes(1)));
+            assert!(!a.menu_rows().iter().any(|r| matches!(r, Row::Warn(_))));
             a.settings.claude_interval = Interval::Manual;
-            assert!(
-                !a.menu_rows()
-                    .iter()
-                    .any(|r| matches!(r, Row::Note(n) if n.contains("rate")))
-            );
+            assert!(!a.menu_rows().iter().any(|r| matches!(r, Row::Warn(_))));
             for n in SIZES {
                 a.perform(Action::Size(n));
                 let s = a.dpi() / 96.0;

@@ -1,5 +1,9 @@
 # Owner decisions
 
+## 2026-12-12 · refresh interval choices
+
+Both Claude and Codex offer 1, 5, 10 or 15 minutes, Custom (typed minutes, 1–1440, with −/+) or Manual. Default 5 minutes for both. When Claude's interval is under 5 minutes (1 min or a typed value), a red warning appears under its buttons: frequent /usage shares Claude's rate limit and checks may fail. This replaces the earlier 5/10/15/Manual set and the under-15-minute note.
+
 ## 2026-12-12 · tray icon holds the options
 
 The widget gets a notification-area (tray) icon, in hidden icons by default. The icon is a live usage glyph: outer ring = Claude five hours, inner ring = Codex five hours, used, in brand colors; the tooltip lists both providers. Left-click shows or hides the widget; right-click opens the options menu (refresh, show/hide, settings, quit). Right-clicking the widget itself does nothing for now until the owner finds a worthwhile use. This approves the tray, previously only proposed.
