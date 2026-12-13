@@ -1,6 +1,6 @@
 # Current status
 
-2026-12-12 · **0.1.0 preview released locally.** The owner approved; feat/I-004m-motion fast-forwarded into dev and main (01fd7d0), tag `v0.1.0-preview`, package `dist\AI-Usage-Monitor-0.1.0-preview-win-x64.zip` built by `release\package.ps1` (not in Git). Not V1.0; nothing pushed. See the [launch guide](../README.md).
+2026-12-12 · **0.1.0 preview released locally.** The owner approved; feat/I-004m-motion fast-forwarded into dev and main (01fd7d0), tag `v0.1.0-preview`, package in `release\v0.1.0-preview\` built by `release\package.ps1` (binaries not in Git; one folder per release, listed in release/RELEASES.md). Not V1.0; nothing pushed. See the [launch guide](../README.md).
 
 - **I-004m:**
   - on feat/I-004m-motion (head f6eac31), cut from feat/I-004-ui-spike 7c7708b; not merged or pushed;

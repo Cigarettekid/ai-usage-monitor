@@ -35,6 +35,8 @@ auth.json
 # Common generated output; planner should refine for selected stack
 /node_modules/
 /dist/
+# Release builds: one folder per version under release\ (scripts and RELEASES.md stay tracked)
+/release/v*/
 /build/
 target/
 bin/

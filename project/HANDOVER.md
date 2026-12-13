@@ -1,5 +1,9 @@
 # Latest handover
 
+## 2026-12-12 · Claude · release folders
+
+Owner request: keep every release. `release\package.ps1 [-Label x] [-Force]` reads the workspace version from Cargo.toml, builds with `AUM_RELEASE_LABEL`, and writes `release\v<version>[-label]\` (zip, .sha256, unzipped app); it refuses an existing folder and appends to `release/RELEASES.md`. `build.rs` now generates the resource script (version from Cargo, label in ProductVersion); `icon/app.rc` removed. `/release/v*/` is git-ignored; `dist\` retired (0.1.0 preview moved to `release\v0.1.0-preview\`). For V1.0: set version 1.0.0, run the script, tag after approval.
+
 ## 2026-12-12 · Claude · 0.1.0 preview
 
 Owner approved the merge and a release package. feat/I-004m-motion fast-forwarded into dev and main at 01fd7d0 (main previously held only the bootstrap commit, so no conflicts). Annotated local tag `v0.1.0-preview`. `release\package.ps1` builds and writes `dist\AI-Usage-Monitor-0.1.0-preview-win-x64.zip` (exe + release\README.txt) and a `.sha256`; dist is ignored by Git. Checks on main: fmt, clippy -D warnings, 61 tests + ignored Windows interaction test, packaged exe smoke-run in demo mode. No remote, nothing pushed. New work: branch from dev.

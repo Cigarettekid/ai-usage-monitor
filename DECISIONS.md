@@ -1,5 +1,9 @@
 # Owner decisions
 
+## 2026-12-12 · one folder per release
+
+Every release is kept under `release\<tag>\` (v0.1.0-preview, v1.0.0, v1.1.0, …) with its zip, SHA-256 and unzipped app; earlier releases are never overwritten. The version comes from Cargo.toml (also embedded in the exe's file details); `-Label` marks pre-releases. Binaries stay out of Git; `release/RELEASES.md` records tag, date, commit and checksum.
+
 ## 2026-12-12 · merge to main and preview package
 
 The owner approved merging feat/I-004m-motion into main locally (no push) and producing a release-style package. It is labelled **0.1.0 preview**, not V1.0: the owner accepts that the independent review, signing, installer, I-004r and remaining DPI and refresh-rate checks are still open. Local tag `v0.1.0-preview`.
