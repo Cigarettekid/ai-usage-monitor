@@ -3235,9 +3235,20 @@ impl App {
         let w_px = ((menu::width(self.menu.page) + 2.0 * m) * s).round() as i32;
         let h_px = ((menu::height(&self.menu.rows) + 2.0 * m) * s).round() as i32;
         self.menu.size_px = (w_px, h_px);
-        let pt = self.menu.anchor;
         let work = self.work_area();
         let mpx = (m * s).round() as i32;
+        // A ring's quick menu opens where that ring's details open: beside the
+        // ring, top-aligned, on the same side, growing from the ring corner.
+        if let Page::Ring(p) = self.menu.page
+            && let Some(i) = self.index(p)
+        {
+            let (r, flipped) = self.popup_target(i, h_px);
+            // Same outer edge as the details panel: its ring-side edge.
+            let x = if flipped { r.left } else { r.right - w_px };
+            let cx = if flipped { mpx } else { w_px - mpx } as f32;
+            return (x, r.top, cx, mpx as f32);
+        }
+        let pt = self.menu.anchor;
         let mut x = pt.x - mpx;
         let mut y = pt.y - mpx;
         let (mut cx, mut cy) = (mpx as f32, mpx as f32);
@@ -4023,6 +4034,15 @@ mod interaction_tests {
             let p = a.providers[0].provider;
             assert!(a.menu.visible);
             assert_eq!(a.menu.page, Page::Ring(p));
+            // Opens where ring 0's details open, not at the pointer.
+            let (x, y, _, _) = a.place_menu();
+            let (r, flipped) = a.popup_target(0, a.menu.size_px.1);
+            assert_eq!(y, r.top);
+            if flipped {
+                assert_eq!(x, r.left);
+            } else {
+                assert_eq!(x + a.menu.size_px.0, r.right);
+            }
             assert_eq!(a.pinned, None);
             assert_ne!(a.popup.state, PopState::Shown);
             assert!(a.menu.rows.iter().any(|r| matches!(

@@ -8,7 +8,7 @@ The executable's icon is an original gauge glyph (dark dial, arc from OpenAI gre
 
 Supersedes "right-clicking the widget does nothing". Right-clicking a ring closes any open or pinned details and opens a small menu at the pointer with **Refresh <provider>** (disabled while that provider is refreshing) and a status line. Refresh runs that provider's normal refresh and replays only that ring's launch motion; the other ring does not animate. The menu opens with motion unless the effective motion mode is Reduced (fade only) or None (immediate). The tray menu keeps Refresh, Settings and Quit.
 
-Owner follow-up: any press on the widget closes an open menu. A left click or right click that closes it does only that (no pin, no new menu); a press that turns into a drag closes it and still moves the stack. Escape and clicking outside also close it.
+Owner follow-up: the ring menu opens where that ring's details open (beside the ring, top-aligned, same side, same ring-side edge), not at the pointer. Any press on the widget closes an open menu. A left click or right click that closes it does only that (no pin, no new menu); a press that turns into a drag closes it and still moves the stack. Escape and clicking outside also close it.
 
 ## 2026-12-12 · hover halo instead of a selection ring
 
