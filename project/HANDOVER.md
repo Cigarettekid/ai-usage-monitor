@@ -1,15 +1,13 @@
 # Latest handover
 
-## 2026-12-27 · Claude · v0.4.0 packaged, exe files organized
+## 2026-12-27 · Claude · release v0.4.0
 
-The owner asked to prepare the new release and tidy the exe files. Branch `chore/release-0.4.0`, cut from `fix/I-016-silent-polling` (d403bd8). Not merged, tagged, pushed or published.
-- `release\v0.4.0\` is built from fc2577d; checksum in [RELEASES.md](../release/RELEASES.md). `package.ps1` now builds in `target\package` and copies the new exe to the project folder, which had been left at v0.2.0.
-- Two superseded preview exes moved from `target\` to `release\archive\` (ignored by Git). The 2026-12-17 one is the former `.pre-silent` rollback copy named in the I-016 records.
-- Checks: fmt, clippy `-D warnings`, 77 workspace tests and the 4 opt-in tests (desktop, Claude, Codex, Gemini) pass. The packaged exe starts in demo mode.
-- The widget running at the time was the old preview inside `target\`; it was left running. `target\` is otherwise build cache; clearing it awaits the owner's answer.
-- Owner request: the package includes `Remove AI Usage Monitor.cmd` (source in `release\`). It deletes named files only, and folders only when empty. Tested with a fake LOCALAPPDATA: cancel, full removal with the widget running, other files kept, and refusal while a copy in another folder runs.
-- Found, not fixed: the widget crashes at exit (0xC000000D in ntdll) when closed with WM_CLOSE. v0.3.0 does too. Tray Quit was not tested.
-- Before publishing: independent review of I-016, owner approval, and a sanitized change from dev, because local P-008 commits contain personal usage values. That changes the commit, so rebuild with `package.ps1 -Force` and tag that commit.
+The owner approved publishing ("publish it"). Tag v0.4.0 is on 6fb03d3: one sanitized commit from dev with I-016, silent polling and the release changes. dev and main fast-forwarded and pushed. Commit hashes in the I-016 and P-008 records refer to local task branches that contain personal usage values. **Never push those branches** (`docs/i-000b-preview-cache-check`, `docs/p-008-gemini-feasibility`, `feat/I-016-gemini-provider`, `fix/I-016-silent-polling`, `chore/release-0.4.0`).
+- `package.ps1` now builds in `target\package` and copies the new exe to the project folder. Two superseded previews are in `release\archive\` (not in Git); one is the former `.pre-silent` rollback copy.
+- The package includes `Remove AI Usage Monitor.cmd`. It deletes named files only, and folders only when empty.
+- Checks on 6fb03d3: fmt, clippy `-D warnings`, 77 workspace tests, 4 opt-in tests (desktop, Claude, Codex, Gemini) and four remover scenarios pass.
+- Open: the independent review of I-016 was not done before release. The widget crashes at exit (0xC000000D in ntdll) when closed with WM_CLOSE; v0.3.0 does too. Tray Quit was not tested.
+- New work branches from dev.
 
 ## 2026-12-21 · Codex · I-016 silent polling
 

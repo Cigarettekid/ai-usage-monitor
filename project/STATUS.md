@@ -1,6 +1,6 @@
 # Current status
 
-2026-12-27 · **v0.4.0 packaged locally, not published** on `chore/release-0.4.0` (Gemini ring and silent polling). No merge, tag, push or GitHub release yet: owner approval, independent review of I-016 and a sanitized history are needed first. The project-folder `AI Usage Monitor.exe` is now v0.4.0. [Handover](HANDOVER.md).
+2026-12-27 · **v0.4.0 released** (Gemini ring, silent polling, remover), owner-approved. In `release\v0.4.0\` and on GitHub Releases. Not V1.0. Independent review of I-016 and the shutdown crash below remain open. [Handover](HANDOVER.md).
 
 2026-12-21 · I-016 silent polling fix in review on `fix/I-016-silent-polling`. Rebuilt and restarted the local preview. [Verification and limitations](reviews/2026-12-21-I-016-silent-polling.md). No release change.
 

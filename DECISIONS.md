@@ -1,5 +1,9 @@
 # Owner decisions
 
+## 2026-12-27 · release v0.4.0
+
+The owner approved publishing v0.4.0 with the Gemini ring, silent polling and a remover for the program and its settings. It went out before the independent review of I-016 and with a known crash at exit, both recorded in the [handover](project/HANDOVER.md).
+
 ## 2026-12-21 · Silent background refresh (I-016)
 
 The owner requires Windows background checks to preserve foreground focus and avoid visible consoles, including nested launches. Keep usage functionality and Windows Terminal settings unchanged. The [local fix](project/reviews/2026-12-21-I-016-silent-polling.md) documents the implementation and its compatibility limits.
