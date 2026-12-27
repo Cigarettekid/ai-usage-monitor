@@ -1,5 +1,7 @@
 # Document index
 
+- I-016 silent Windows polling · [Handoff](../project/handoffs/2026-12-21-I-016-silent-polling.md) / [Verification](../project/reviews/2026-12-21-I-016-silent-polling.md)
+
 Start from the session records. Owner decisions supersede earlier briefs. Canonical specifications remain at the repository root.
 
 - [Shared agent instructions](../AGENTS.md) / [Claude entry point](../CLAUDE.md)
@@ -12,7 +14,8 @@ Start from the session records. Owner decisions supersede earlier briefs. Canoni
 - [Astra planning prompt](../ASTRA_PLANNING_PROMPT.md) / [UI reference](../assets/claude_usage_reference.png)
 
 - [Provider evidence and qualification gate](../PROVIDER_CAPABILITIES.md)
-- [Architecture](../ARCHITECTURE.md) / [UI design](../UI_DESIGN.md) / [Motion design · I-004m](MOTION_DESIGN.md) / [I-004m plan](../project/handoffs/2026-12-12-I-004m-motion-plan.md) / [I-004m results](../project/reviews/2026-12-12-I-004m-results.md) / [I-004e elapsed markers](../project/reviews/2026-12-13-I-004e-results.md)
+- [P-008 · Astra review of Gemini provider plan](../project/reviews/2026-12-17-P-008-astra.md)
+- [Architecture](../ARCHITECTURE.md) / [UI design](../UI_DESIGN.md) / [Motion design · I-004m](MOTION_DESIGN.md) / [I-004m plan](../project/handoffs/2026-12-12-I-004m-motion-plan.md) / [I-004m results](../project/reviews/2026-12-12-I-004m-results.md) / [I-004e elapsed markers](../project/reviews/2026-12-13-I-004e-results.md) / [P-008 Gemini feasibility](../project/reviews/2026-12-17-gemini-feasibility.md) / [P-008 Gemini provider plan](../project/handoffs/2026-12-17-P-008-gemini-provider-plan.md) / [I-016 Gemini results](../project/reviews/2026-12-17-I-016-results.md)
 - [Security and dependencies](../SECURITY.md) / [Performance benchmarks](../PERFORMANCE_BENCHMARKS.md)
 - [Implementation roadmap](../IMPLEMENTATION_PLAN.md) / [Acceptance and test plan](../ACCEPTANCE_CRITERIA.md)
 - [Review template](../.github/pull_request_template.md) / [Change history](../CHANGELOG.md)

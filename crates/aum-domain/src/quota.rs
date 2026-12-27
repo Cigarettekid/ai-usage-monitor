@@ -11,6 +11,8 @@ use crate::time::{DAY, HOUR, Millis, UtcMillis};
 pub enum ProviderId {
     Claude,
     Codex,
+    /// Gemini models in Google Antigravity (read with the Antigravity CLI).
+    Gemini,
 }
 
 impl ProviderId {
@@ -18,6 +20,7 @@ impl ProviderId {
         match self {
             ProviderId::Claude => "Claude",
             ProviderId::Codex => "Codex",
+            ProviderId::Gemini => "Gemini",
         }
     }
 }
@@ -31,6 +34,8 @@ pub enum SourceKind {
     ClaudeStatusLine,
     /// Codex app-server `account/rateLimits/read` or its update notification.
     CodexAppServer,
+    /// Antigravity CLI `agy usage --output-format json` (official, no agent turn).
+    AntigravityCli,
 }
 
 impl SourceKind {
@@ -39,6 +44,7 @@ impl SourceKind {
             SourceKind::ClaudeClientCache => "Claude app cache (unofficial)",
             SourceKind::ClaudeStatusLine => "Claude Code status line",
             SourceKind::CodexAppServer => "Codex app server",
+            SourceKind::AntigravityCli => "Antigravity CLI",
         }
     }
 }

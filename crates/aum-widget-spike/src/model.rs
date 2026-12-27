@@ -21,15 +21,40 @@ pub enum Feed {
     Loading,
     Ready(Observation),
     Unavailable(String),
+    /// Mailbox only (Gemini): a successful check. Stored as `Ready`, with the
+    /// unavailable bucket labels and an untested-CLI note kept on the view.
+    Checked {
+        observation: Observation,
+        unavailable: Vec<String>,
+        untested: Option<String>,
+    },
+    /// Mailbox only: a failed check. The last good reading stays, with this note.
+    Failed(String),
 }
 
 #[derive(Clone, Debug)]
 pub struct ProviderView {
     pub provider: ProviderId,
     pub feed: Feed,
+    /// Buckets the provider listed without a usable value (never drawn as 0%).
+    pub unavailable: Vec<String>,
+    /// Why the latest check failed while an older reading is still shown.
+    pub note: Option<String>,
+    /// CLI version other than the tested 1.6.x.
+    pub untested: Option<String>,
 }
 
 impl ProviderView {
+    pub fn new(provider: ProviderId, feed: Feed) -> Self {
+        Self {
+            provider,
+            feed,
+            unavailable: Vec::new(),
+            note: None,
+            untested: None,
+        }
+    }
+
     pub fn observation(&self) -> Option<&Observation> {
         match &self.feed {
             Feed::Ready(o) => Some(o),
@@ -42,6 +67,9 @@ impl ProviderView {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Freshness {
     Live,
+    /// Read on request with no provider observation time (Gemini): the age is
+    /// when the widget checked, not when the provider measured. Never "Live".
+    Checked,
     Cached,
     Stale,
     Missing,
@@ -56,6 +84,8 @@ pub fn freshness(v: &ProviderView, now: UtcMillis) -> Freshness {
         Freshness::Stale
     } else if o.source == SourceKind::ClaudeClientCache {
         Freshness::Cached
+    } else if o.observed_at.is_none() {
+        Freshness::Checked
     } else {
         Freshness::Live
     }
@@ -65,8 +95,14 @@ pub fn chip_text(v: &ProviderView, now: UtcMillis) -> String {
     match &v.feed {
         Feed::Loading => "Connecting".into(),
         Feed::Unavailable(_) => "Unavailable".into(),
+        Feed::Failed(_) => "Check failed".into(),
+        Feed::Checked { .. } => "Checked".into(),
+        Feed::Ready(_) if v.note.is_some() && freshness(v, now) != Freshness::Stale => {
+            "Check failed".into()
+        }
         Feed::Ready(o) => match freshness(v, now) {
             Freshness::Live => "Live".into(),
+            Freshness::Checked => format!("Checked · {}", short_span(o.age(now))),
             Freshness::Cached => format!("Cached · {}", short_span(o.age(now))),
             Freshness::Stale => format!("Stale · {}", short_span(o.age(now))),
             Freshness::Missing => "Unavailable".into(),
@@ -76,6 +112,8 @@ pub fn chip_text(v: &ProviderView, now: UtcMillis) -> String {
 
 pub fn plan_text(o: &Observation) -> String {
     match &o.plan {
+        // The Antigravity report carries no plan: say nothing rather than guess.
+        PlanEvidence::Unknown if o.source == SourceKind::AntigravityCli => String::new(),
         PlanEvidence::Detected(p) => format!("{} (detected)", capitalize(p)),
         PlanEvidence::Unofficial(p) => format!("{} (unofficial)", capitalize(p)),
         PlanEvidence::Manual(p) => format!("{} (manual)", capitalize(p)),
@@ -87,11 +125,18 @@ pub fn plan_text(o: &Observation) -> String {
 pub fn subtitle(v: &ProviderView, now: UtcMillis) -> String {
     match &v.feed {
         Feed::Loading => "Reading usage…".into(),
-        Feed::Unavailable(why) => why.clone(),
+        Feed::Unavailable(why) | Feed::Failed(why) => why.clone(),
+        Feed::Checked { .. } => "Checked just now".into(),
         Feed::Ready(o) => {
             let age = short_span(o.age(now));
-            match o.source {
-                SourceKind::ClaudeClientCache => {
+            match (o.source, &v.note) {
+                (SourceKind::AntigravityCli, Some(why)) => {
+                    format!("{why} · last good check {age} ago")
+                }
+                (SourceKind::AntigravityCli, None) => {
+                    format!("Gemini in Antigravity · checked {age} ago")
+                }
+                (SourceKind::ClaudeClientCache, _) => {
                     format!("As of Claude Code's last usage update · {age} ago")
                 }
                 _ => format!("Verified {age} ago"),
@@ -113,6 +158,17 @@ pub fn footer(v: &ProviderView, every: &str) -> Vec<String> {
             "Source: Codex app server (read-only)".into(),
             format!("Reads: {every}."),
         ],
+        ProviderId::Gemini => {
+            let mut lines = vec![
+                "Source: Antigravity CLI usage (read-only)".into(),
+                format!("Checks: {every}. Right-click the ring"),
+                "to refresh. No model request is made.".into(),
+            ];
+            if let Some(v) = &v.untested {
+                lines.push(format!("CLI {v} is untested (tested: 1.6)."));
+            }
+            lines
+        }
     }
 }
 
@@ -283,15 +339,27 @@ pub fn demo(now: UtcMillis) -> Vec<ProviderView> {
             ),
         ],
     };
+    // Gemini reports one weekly bucket and no provider observation time.
+    let gemini = Observation {
+        provider: ProviderId::Gemini,
+        source: SourceKind::AntigravityCli,
+        observed_at: None,
+        received_at: now.minus(min(4)),
+        account_ref: None,
+        plan: PlanEvidence::Unknown,
+        windows: vec![win(
+            WindowKind::Weekly,
+            32.1,
+            min(7 * 1440 - 2 * 1440 - 300),
+            min(7 * 1440),
+            CycleSemantics::FixedDerived,
+            now,
+        )],
+    };
     vec![
-        ProviderView {
-            provider: ProviderId::Claude,
-            feed: Feed::Ready(claude),
-        },
-        ProviderView {
-            provider: ProviderId::Codex,
-            feed: Feed::Ready(codex),
-        },
+        ProviderView::new(ProviderId::Claude, Feed::Ready(claude)),
+        ProviderView::new(ProviderId::Codex, Feed::Ready(codex)),
+        ProviderView::new(ProviderId::Gemini, Feed::Ready(gemini)),
     ]
 }
 
@@ -335,6 +403,14 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "reads account limits from the installed Codex app-server"]
+    fn installed_codex_limits() {
+        use aum_domain::{Clock, SystemClock};
+        let clock = SystemClock::new();
+        assert!(matches!(read_codex(|| clock.now_utc()), Feed::Ready(_)));
+    }
+
+    #[test]
     fn spans_and_percentages() {
         assert_eq!(short_span(Millis(30_000)), "under 1 min");
         assert_eq!(short_span(Millis(12 * 60_000)), "12 min");
@@ -370,11 +446,43 @@ mod tests {
     }
 
     #[test]
+    fn gemini_is_checked_never_live() {
+        let now = UtcMillis(1_797_100_000_000);
+        let mut views = demo(now);
+        let g = &mut views[2];
+        assert_eq!(freshness(g, now), Freshness::Checked);
+        assert_eq!(chip_text(g, now), "Checked · 4 min");
+        assert_eq!(
+            subtitle(g, now),
+            "Gemini in Antigravity · checked 4 min ago"
+        );
+        // Only the weekly window: the five-hour track stays empty.
+        let rows = rows(g.observation().unwrap(), now);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].label, "Weekly");
+        // A failed check keeps the last good reading and says so.
+        g.note = Some("Antigravity CLI timed out".into());
+        assert_eq!(chip_text(g, now), "Check failed");
+        assert_eq!(
+            subtitle(g, now),
+            "Antigravity CLI timed out · last good check 4 min ago"
+        );
+        // An hour later it is stale, failure or not.
+        let later = now.plus(Millis(2 * 3_600_000));
+        assert!(chip_text(g, later).starts_with("Stale"));
+        assert!(
+            footer(g, "every 15 min")
+                .iter()
+                .any(|l| l.contains("No model request"))
+        );
+    }
+
+    #[test]
     fn missing_feed_is_never_zero() {
-        let v = ProviderView {
-            provider: ProviderId::Codex,
-            feed: Feed::Unavailable("Codex not found on this PC".into()),
-        };
+        let v = ProviderView::new(
+            ProviderId::Codex,
+            Feed::Unavailable("Codex not found on this PC".into()),
+        );
         assert_eq!(freshness(&v, UtcMillis(0)), Freshness::Missing);
         assert_eq!(subtitle(&v, UtcMillis(0)), "Codex not found on this PC");
     }

@@ -1,2 +1,4 @@
 *.pdf binary
 *.png binary
+# cmd.exe needs CRLF line endings
+*.cmd text eol=crlf

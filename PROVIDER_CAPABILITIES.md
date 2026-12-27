@@ -1,5 +1,31 @@
 # Subscription monitoring feasibility
 
+## Gemini through Antigravity · 2026-12-17 (I-016)
+
+| Item | Finding |
+|---|---|
+| Source | `agy usage --output-format json`, Antigravity CLI 1.5.22+. Local command: no agent turn, no prompt. Tested with 1.6.0, managed by the Antigravity VS Code extension at `%USERPROFILE%\.gemini\bin\agy.exe`. |
+| Windows | Remaining fraction and reset time per bucket, grouped by model group. Observed: one group "Gemini Models" with one weekly bucket. Five-hour buckets are documented but not observed. |
+| Missing | Account id, observation time and plan. The widget shows when it checked (never Live) and cannot detect an account switch. |
+| Cost per check | About 2.3–2.7 s, about 181–192 MB peak, about 14 KB of CLI logs (rotated by the CLI). No tokens or turns (verified on every reply). |
+| Safety | Google LLC signature, version gate, isolated launch and a pause on unsafe replies ([results](project/reviews/2026-12-17-I-016-results.md)). |
+| Excluded | Gemini CLI's private `retrieveUserQuota` endpoint and any token or credential files ([feasibility](project/reviews/2026-12-17-gemini-feasibility.md)). |
+
+## Claude on Windows · 2026-12-13
+
+[Anthropic's usage guide](https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work) describes shared subscription limits across Desktop, web and Code. That establishes what the ring represents. It does not guarantee a common local usage feed. This update supersedes the earlier assumption that an ordinary response always refreshes the cache.
+
+| Windows setup | Reading | Manual and scheduled refresh |
+|---|---|---|
+| VS Code or Insiders x64 | Local client cache observed | Preview invokes the extension's native executable. Tested locally with 2.1.346. |
+| Desktop Chat only | Test Settings → Usage for a dated cache update on a clean profile. No verified export. | No documented background command found. |
+| Desktop local Code tab | [Desktop shares local configuration](https://code.claude.com/docs/en/desktop#shared-configuration). Test usage updates separately from Chat. | [Desktop runs interactively](https://code.claude.com/docs/en/desktop#cli-flag-equivalents). A Code tab does not imply a [standalone CLI install](https://code.claude.com/docs/en/desktop-quickstart). |
+| Standalone native CLI, alone or alongside Desktop | Test the [built-in usage command](https://code.claude.com/docs/en/commands) against the default Windows profile and compare with the same account's Usage page. | Candidate for both modes. [Non-interactive support varies by command](https://code.claude.com/docs/en/headless). Verify each supported build runs the local command without model inference before enabling automation. |
+
+In v0.1.0-preview through v0.3.0 the cache reader can work without the extension. The refresh launcher only searches extension folders. Desktop-only parity is unverified. A companion CLI would require separate installation and sign-in. No credentials or private endpoints are authorized.
+
+## Original feasibility review
+
 Astra · 2026-12-12 · P-002 · Documentation review only. No accounts, credentials, CLI sessions or private endpoints inspected. Evidence below covers documented surfaces. The proposed Windows integrations have no live validation yet.
 
 > **P-006 revision · Claude draft for Astra review · 2026-12-12.** Applies the [owner responses](DECISIONS.md) to the [P-004a review](project/reviews/2026-12-12-P-004a-claude-review.md). Changes: Claude cycle semantics are now evidence-conditional rather than assumed rolling; Trusted Single Account Mode is the default; plan-label precedence; status-line coverage per environment; Codex launcher resolution and schema pinning. Re-verified against official pages on 2026-12-12. Live evidence comes from [I-000](IMPLEMENTATION_PLAN.md).

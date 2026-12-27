@@ -1,6 +1,10 @@
 # AI Usage Monitor — Product Requirements
 Version 0.5 | Rounds 1–3 confirmed | Planning handoff
 
+## Owner update · 2026-12-13
+
+Support Claude Desktop and standalone Claude Code on Windows alongside VS Code. For a single subscription, provide one Claude ring with the same available windows, reset information, reading age, manual refresh and scheduled refresh across clients. Qualify each setup independently before claiming support. See [A22](ACCEPTANCE_CRITERIA.md).
+
 ## Confirmed scope — Round 1
 - Windows desktop widget first. V1.0 excludes the web dashboard; hybrid widget + local web dashboard is the long-term vision. Minimal settings and lifecycle controls are allowed; tray implementation is a planner proposal.
 - Continuously monitor Codex and Claude Code subscription usage, targeting account-wide scope wherever authorized and supported.

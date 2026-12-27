@@ -37,6 +37,7 @@ auth.json
 /dist/
 # Release builds: one folder per version under release\ (scripts and RELEASES.md stay tracked)
 /release/v*/
+/release/archive/
 /build/
 target/
 bin/

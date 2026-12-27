@@ -117,7 +117,9 @@ Manual refresh is a request for one immediate attempt. It is disabled with a rea
 | C3 · Status line receiver | Event per Claude Code terminal update | Additional source where available |
 | C1 · Usage endpoint | — | **Disabled (Q9).** The adapter slot and the reusable components above are kept. No authentication code or endpoint client in V1.0. |
 
-In V1.0 Claude has no pull source, so the **Claude refresh-interval setting is hidden**. The options (1, 3, 5 default, 10, 15, 30 min, Manual only) and their warning are specified here for any future authorized pull source.
+**Preview update and proposed extension (2026-12-13).** The [preview decisions](DECISIONS.md) supersede the earlier hidden-interval design for 0.x. Keep one Claude schedule and one C2 watcher. Separate reading from the ability to request a client refresh. Resolve one qualified Windows client per account. Preserve the working extension on existing installs, allow a verified standalone CLI without VS Code and never launch Desktop as a CLI. If multiple clients may represent different accounts, require selection and confirmation. Never add their percentages or retry via a second client after failure.
+
+Show the refresh source, failure reason and last actual observation time. A successful process exit or file write alone cannot advance freshness. With only a readable cache, continue listening and explain how to enable refresh. If neither is available, show setup guidance. This remains partial coverage until [A22](ACCEPTANCE_CRITERIA.md) passes. Q9 still disables the direct endpoint.
 
 **Freshness** follows the cache: show "Cached · Claude app · fetched 1 h 26 min ago" until a newer observation arrives. I-000 already showed the cache can sit unrefreshed for over 80 minutes during heavy use. Stale styling and age are therefore the normal case, and the UI must make that unambiguous. I-000b characterizes the refresh triggers.
 

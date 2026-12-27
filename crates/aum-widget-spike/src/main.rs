@@ -17,6 +17,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod claude_refresh;
+mod gemini_refresh;
 mod gfx;
 mod localtime;
 mod logo;
@@ -100,6 +101,7 @@ const T_CODEX: usize = 8;
 const T_LAYOUT_DONE: usize = 9;
 const T_GHOSTS: usize = 10;
 const T_DEMO: usize = 11;
+const T_GEMINI: usize = 12;
 
 const GRACE_MS: u32 = 300;
 const INSET: f32 = 16.0;
@@ -285,6 +287,9 @@ struct App {
     demo: Option<Demo>,
     mailbox: Mailbox,
     codex_busy: Arc<AtomicBool>,
+    gemini_busy: Arc<AtomicBool>,
+    /// Antigravity CLI checks and verdicts, shared with the worker thread.
+    gemini: Arc<Mutex<gemini_refresh::Launcher>>,
     claude_busy: bool,
     claude_note: String,
     pump_running: Arc<AtomicBool>,
@@ -326,16 +331,15 @@ fn main() {
     let providers = if demo {
         model::demo(now)
     } else {
-        vec![
-            ProviderView {
-                provider: ProviderId::Claude,
-                feed: Feed::Loading,
-            },
-            ProviderView {
-                provider: ProviderId::Codex,
-                feed: Feed::Loading,
-            },
-        ]
+        let mut v = vec![
+            ProviderView::new(ProviderId::Claude, Feed::Loading),
+            ProviderView::new(ProviderId::Codex, Feed::Loading),
+        ];
+        // Gemini is hidden when Antigravity is not installed (owner decision 4).
+        if gemini_refresh::installed() {
+            v.push(ProviderView::new(ProviderId::Gemini, Feed::Loading));
+        }
+        v
     };
     let mode = Mode {
         live: !demo,
@@ -350,6 +354,10 @@ fn main() {
         with_app(|a| {
             if a.settings.claude_interval != Interval::Manual && !a.refresh_paused() {
                 a.refresh_claude();
+            }
+            // Manual means no Gemini reads until the owner asks for one.
+            if a.settings.gemini_interval != Interval::Manual && !a.refresh_paused() {
+                a.refresh_gemini_now();
             }
             a.schedule_refresh();
         });
@@ -367,6 +375,7 @@ fn main() {
             Some("demo") => Page::Demo,
             Some("claude") => Page::Ring(ProviderId::Claude),
             Some("codex") => Page::Ring(ProviderId::Codex),
+            Some("gemini") => Page::Ring(ProviderId::Gemini),
             _ => Page::Main,
         };
         with_app(|a| a.open_menu(page));
@@ -821,6 +830,8 @@ fn create_app(
         }),
         mailbox: Arc::new(Mutex::new(Vec::new())),
         codex_busy: Arc::new(AtomicBool::new(false)),
+        gemini_busy: Arc::new(AtomicBool::new(false)),
+        gemini: Arc::new(Mutex::new(gemini_refresh::Launcher::default())),
         claude_busy: false,
         claude_note,
         pump_running: Arc::new(AtomicBool::new(false)),
@@ -908,6 +919,21 @@ fn start_live_feeds() {
     refresh_codex(hwnd, mailbox, busy);
 }
 
+/// Tray tooltip text within the 127 UTF-16 units Windows keeps: provider lines
+/// that do not fit whole are dropped rather than cut mid-number.
+fn tray_tip(live: bool, lines: &[String]) -> String {
+    const MAX: usize = 127;
+    let mut tip = format!("AI Usage Monitor{}", if live { "" } else { " (demo)" });
+    for l in lines {
+        if tip.encode_utf16().count() + 1 + l.encode_utf16().count() > MAX {
+            break;
+        }
+        tip.push('\n');
+        tip.push_str(l);
+    }
+    tip
+}
+
 fn refresh_codex(hwnd: isize, mailbox: Mailbox, busy: Arc<AtomicBool>) {
     if busy.swap(true, Ordering::SeqCst) {
         return; // single flight
@@ -916,6 +942,24 @@ fn refresh_codex(hwnd: isize, mailbox: Mailbox, busy: Arc<AtomicBool>) {
         let clock = SystemClock::new();
         let feed = model::read_codex(|| clock.now_utc());
         mailbox.lock().unwrap().push((ProviderId::Codex, feed));
+        busy.store(false, Ordering::SeqCst);
+        post(hwnd, WM_APP_DATA);
+    });
+}
+
+fn refresh_gemini(
+    hwnd: isize,
+    mailbox: Mailbox,
+    busy: Arc<AtomicBool>,
+    launcher: Arc<Mutex<gemini_refresh::Launcher>>,
+) {
+    if busy.swap(true, Ordering::SeqCst) {
+        return; // single flight
+    }
+    std::thread::spawn(move || {
+        let clock = SystemClock::new();
+        let feed = launcher.lock().unwrap().read(|| clock.now_utc());
+        mailbox.lock().unwrap().push((ProviderId::Gemini, feed));
         busy.store(false, Ordering::SeqCst);
         post(hwnd, WM_APP_DATA);
     });
@@ -1009,6 +1053,7 @@ impl App {
         for (id, every) in [
             (T_CLAUDE, self.settings.claude_interval),
             (T_CODEX, self.settings.codex_interval),
+            (T_GEMINI, self.gemini_every()),
         ] {
             // SAFETY: timers on our stack window.
             unsafe {
@@ -1073,6 +1118,38 @@ impl App {
                 self.codex_busy.clone(),
             );
         }
+    }
+
+    /// Gemini's schedule; Manual (no timer) when its ring is hidden.
+    fn gemini_every(&self) -> Interval {
+        if self.index(ProviderId::Gemini).is_some() {
+            self.settings.gemini_interval
+        } else {
+            Interval::Manual
+        }
+    }
+
+    fn refresh_gemini_now(&mut self) {
+        if !self.live || self.index(ProviderId::Gemini).is_none() {
+            return;
+        }
+        // A run restarts the countdown to the next scheduled check.
+        if let Some(ms) = self.settings.gemini_interval.ms()
+            && !self.refresh_paused()
+            && !self.gemini_busy.load(Ordering::SeqCst)
+        {
+            // SAFETY: timer on our stack window.
+            unsafe {
+                SetTimer(Some(self.ring_hwnd), T_GEMINI, ms, None);
+            }
+        }
+        refresh_gemini(
+            self.ring_hwnd.0 as isize,
+            self.mailbox.clone(),
+            self.gemini_busy.clone(),
+            self.gemini.clone(),
+        );
+        self.refresh_menu();
     }
 
     fn now(&self) -> UtcMillis {
@@ -1351,6 +1428,7 @@ impl App {
         match p {
             ProviderId::Claude => self.refresh_claude(),
             ProviderId::Codex => self.refresh_codex_now(),
+            ProviderId::Gemini => self.refresh_gemini_now(),
         }
         // A repeated refresh while this ring is still sweeping lets that sweep
         // finish (new data retargets it); nothing restarts or queues.
@@ -1371,6 +1449,35 @@ impl App {
     /// New data: only changed arcs animate, from their current value.
     fn accept(&mut self, p: ProviderId, feed: Feed) {
         let Some(i) = self.index(p) else { return };
+        let view = &mut self.providers[i];
+        let feed = match feed {
+            Feed::Checked {
+                observation: mut o,
+                unavailable,
+                untested,
+            } => {
+                // Elapsed markers only once two checks agree on the reset time.
+                aum_providers::antigravity::qualify_cycles(view.observation(), &mut o);
+                view.unavailable = unavailable;
+                view.untested = untested;
+                view.note = None;
+                Feed::Ready(o)
+            }
+            // A failed check keeps the last good reading, labeled, and its age.
+            Feed::Failed(why) if view.observation().is_some() => {
+                view.note = Some(why);
+                self.after_feed_change(i);
+                return;
+            }
+            Feed::Failed(why) => Feed::Unavailable(why),
+            f => f,
+        };
+        if matches!(feed, Feed::Unavailable(_)) {
+            // Signed out, not installed or paused: nothing of the old reading stays.
+            let view = &mut self.providers[i];
+            view.unavailable.clear();
+            view.note = None;
+        }
         if let (Feed::Ready(old), Feed::Ready(new)) = (&self.providers[i].feed, &feed)
             && p == ProviderId::Claude
             && old.account_ref == new.account_ref
@@ -1381,6 +1488,10 @@ impl App {
         let old = self.providers[i].observation().cloned();
         self.providers[i].feed = feed;
         self.animate_to_targets(i, old.as_ref());
+        self.after_feed_change(i);
+    }
+
+    fn after_feed_change(&mut self, i: usize) {
         self.render_rings();
         if self.popup.state == PopState::Shown && self.popup.provider == Some(i) {
             self.show_popup(i);
@@ -1388,6 +1499,9 @@ impl App {
         self.schedule_expiry();
         self.schedule_minute();
         self.update_tray();
+        if self.providers[i].provider == ProviderId::Gemini {
+            self.refresh_menu(); // "Refreshing Gemini…" ends
+        }
     }
 
     fn animate_to_targets(&mut self, i: usize, old: Option<&aum_domain::Observation>) {
@@ -1461,6 +1575,7 @@ impl App {
                 Track::Missing
             }
         };
+        // Gemini reports no five-hour limit: its outer track stays broken (A23).
         StaticSpec {
             provider: v.provider,
             tracks: [track(target[0]), track(target[1])],
@@ -1899,6 +2014,7 @@ impl App {
         match self.providers[i].provider {
             ProviderId::Claude => every_label(self.settings.claude_interval),
             ProviderId::Codex => every_label(self.settings.codex_interval),
+            ProviderId::Gemini => every_label(self.settings.gemini_interval),
         }
     }
 
@@ -2869,27 +2985,29 @@ impl App {
     /// Tray glyph: outer = Claude five hours, inner = Codex five hours (used).
     fn update_tray(&mut self) {
         let five = |p: ProviderId| self.index(p).and_then(|i| self.targets(i)[0]);
-        let line = |p: ProviderId| {
-            let Some(o) = self.index(p).and_then(|i| self.providers[i].observation()) else {
-                return format!("{}: no reading", p.name());
+        let mut lines: Vec<String> = Vec::new();
+        for v in &self.providers {
+            let p = v.provider;
+            let Some(o) = v.observation() else {
+                lines.push(format!("{}: no reading", p.name()));
+                continue;
             };
-            let pct = |k: WindowKind| {
-                o.window(&k)
-                    .map_or("–".to_string(), |w| model::pct(w.used_percent))
+            let pct = |k: WindowKind| o.window(&k).map(|w| model::pct(w.used_percent));
+            let line = match (pct(WindowKind::FiveHour), pct(WindowKind::Weekly)) {
+                // Gemini reports a weekly limit only: no "5 h –" filler.
+                (None, Some(w)) if p == ProviderId::Gemini => {
+                    format!("{}: week {w} used", p.name())
+                }
+                (f, w) => format!(
+                    "{}: 5 h {} · week {} used",
+                    p.name(),
+                    f.unwrap_or_else(|| "–".into()),
+                    w.unwrap_or_else(|| "–".into())
+                ),
             };
-            format!(
-                "{}: 5 h {} · week {} used",
-                p.name(),
-                pct(WindowKind::FiveHour),
-                pct(WindowKind::Weekly)
-            )
-        };
-        let tip = format!(
-            "AI Usage Monitor{}\n{}\n{}",
-            if self.live { "" } else { " (demo)" },
-            line(ProviderId::Claude),
-            line(ProviderId::Codex)
-        );
+            lines.push(line);
+        }
+        let tip = tray_tip(self.live, &lines);
         let (o, i) = (five(ProviderId::Claude), five(ProviderId::Codex));
         self.tray.update(o, i, &tip);
     }
@@ -3176,6 +3294,7 @@ impl App {
         let busy = match p {
             ProviderId::Claude => self.claude_busy,
             ProviderId::Codex => self.codex_busy.load(Ordering::SeqCst),
+            ProviderId::Gemini => self.gemini_busy.load(Ordering::SeqCst),
         };
         let name = p.name();
         let mut rows = vec![Self::item(
@@ -3225,6 +3344,19 @@ impl App {
                 !self.claude_busy,
             ));
             rows.push(Row::Note(self.claude_note.clone()));
+            if self.index(ProviderId::Gemini).is_some() {
+                let busy = self.gemini_busy.load(Ordering::SeqCst);
+                rows.push(Self::item(
+                    '\u{E72C}',
+                    if busy {
+                        "Refreshing Gemini…"
+                    } else {
+                        "Refresh Gemini"
+                    },
+                    Action::RefreshGemini,
+                    !busy,
+                ));
+            }
             if self.refresh_paused() {
                 rows.push(Row::Note("Scheduled refresh paused".into()));
             }
@@ -3365,6 +3497,9 @@ impl App {
         });
         rows.extend(self.interval_rows(ProviderId::Claude));
         rows.extend(self.interval_rows(ProviderId::Codex));
+        if self.index(ProviderId::Gemini).is_some() {
+            rows.extend(self.interval_rows(ProviderId::Gemini));
+        }
         rows.push(Row::Separator);
         rows.push(Self::toggle(
             '\u{E8A7}',
@@ -3388,6 +3523,7 @@ impl App {
         let every = |i: Interval| match p {
             ProviderId::Claude => Action::ClaudeEvery(i),
             ProviderId::Codex => Action::CodexEvery(i),
+            ProviderId::Gemini => Action::GeminiEvery(i),
         };
         let mut options: Vec<(String, Action, bool)> = PRESETS
             .into_iter()
@@ -3405,6 +3541,7 @@ impl App {
         let title = match p {
             ProviderId::Claude => "Claude refresh, minutes (/usage)",
             ProviderId::Codex => "Codex refresh, minutes",
+            ProviderId::Gemini => "Gemini refresh, minutes",
         };
         let mut rows = vec![Row::Label(title.into()), Row::Segmented { options }];
         if current.is_custom() {
@@ -3416,9 +3553,12 @@ impl App {
                 actions: [Action::Step(p, -1), Action::Edit(p), Action::Step(p, 1)],
             });
         }
-        if p == ProviderId::Claude
-            && let Some(lines) = settings::claude_interval_warning(current)
-        {
+        let warning = match p {
+            ProviderId::Claude => settings::claude_interval_warning(current),
+            ProviderId::Gemini => settings::gemini_interval_warning(current),
+            ProviderId::Codex => None,
+        };
+        if let Some(lines) = warning {
             rows.extend(lines.map(|l| Row::Warn(l.into())));
         }
         rows
@@ -3428,6 +3568,7 @@ impl App {
         match p {
             ProviderId::Claude => (self.settings.claude_interval, self.settings.claude_custom),
             ProviderId::Codex => (self.settings.codex_interval, self.settings.codex_custom),
+            ProviderId::Gemini => (self.settings.gemini_interval, self.settings.gemini_custom),
         }
     }
 
@@ -3438,6 +3579,7 @@ impl App {
                 self.claude_note = format!("Claude · /usage {}", every_label(i));
             }
             ProviderId::Codex => self.settings.codex_interval = i,
+            ProviderId::Gemini => self.settings.gemini_interval = i,
         }
         self.save_settings();
         self.schedule_refresh();
@@ -3450,6 +3592,7 @@ impl App {
         match p {
             ProviderId::Claude => self.settings.claude_custom = m,
             ProviderId::Codex => self.settings.codex_custom = m,
+            ProviderId::Gemini => self.settings.gemini_custom = m,
         }
         self.set_interval(p, Interval::Minutes(m));
     }
@@ -3687,6 +3830,7 @@ impl App {
             }
             Action::RefreshClaude => self.refresh_claude(),
             Action::RefreshCodex => self.refresh_codex_now(),
+            Action::RefreshGemini => self.refresh_gemini_now(),
             Action::RefreshRing(p) => self.refresh_ring(p),
             Action::Size(n) => self.resize_stack(n),
             Action::Theme(k) => {
@@ -3707,6 +3851,7 @@ impl App {
             }
             Action::ClaudeEvery(i) => self.set_interval(ProviderId::Claude, i),
             Action::CodexEvery(i) => self.set_interval(ProviderId::Codex, i),
+            Action::GeminiEvery(i) => self.set_interval(ProviderId::Gemini, i),
             Action::Custom(p) => {
                 let (_, custom) = self.interval_of(p);
                 self.set_custom(p, custom);
@@ -3928,6 +4073,7 @@ extern "system" fn ring_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             with_app(|a| match wp.0 {
                 T_CLAUDE => a.refresh_claude(),
                 T_CODEX => a.refresh_codex_now(),
+                T_GEMINI => a.refresh_gemini_now(),
                 T_INTENT => a.on_intent(),
                 T_DISMISS => {
                     a.cancel_grace();
@@ -4212,6 +4358,28 @@ mod interaction_tests {
     }
 
     #[test]
+    fn tray_tip_keeps_whole_lines_within_the_limit() {
+        let lines = [
+            "Claude: 5 h 56.9% · week 25.3% used".to_string(),
+            "Codex: 5 h 80.1% · week 19.4% used".to_string(),
+            "Gemini: week 32.1% used".to_string(),
+        ];
+        let tip = tray_tip(false, &lines);
+        assert!(tip.encode_utf16().count() <= 127);
+        assert!(
+            tip.ends_with("Gemini: week 32.1% used"),
+            "all three fit: {tip}"
+        );
+        let long = ["x".repeat(60), "y".repeat(60), "z".repeat(20)];
+        let tip = tray_tip(true, &long);
+        assert!(tip.encode_utf16().count() <= 127);
+        assert!(
+            !tip.contains('y'),
+            "a line that does not fit is dropped whole"
+        );
+    }
+
+    #[test]
     fn bursts_coalesce_to_the_last_reading_per_provider() {
         let out = coalesce(vec![
             (ProviderId::Codex, Feed::Loading),
@@ -4359,6 +4527,66 @@ mod interaction_tests {
             assert!(!a.menu_rows().iter().any(|r| matches!(r, Row::Warn(_))));
             a.settings.claude_interval = Interval::Manual;
             assert!(!a.menu_rows().iter().any(|r| matches!(r, Row::Warn(_))));
+            // Gemini has the same interval choices, 15 min by default, and warns
+            // below 5 min (each check starts a large CLI process).
+            assert_eq!(a.settings.gemini_interval, Interval::Minutes(15));
+            assert!(
+                a.menu_rows()
+                    .iter()
+                    .any(|r| matches!(r, Row::Label(l) if l == "Gemini refresh, minutes"))
+            );
+            a.perform(Action::GeminiEvery(Interval::Minutes(1)));
+            assert!(a.menu_rows().iter().any(|r| matches!(r, Row::Warn(_))));
+            a.perform(Action::GeminiEvery(Interval::Minutes(15)));
+            assert!(!a.menu_rows().iter().any(|r| matches!(r, Row::Warn(_))));
+            // Gemini readings: a failed check keeps the last good one, labeled.
+            let g = a.index(ProviderId::Gemini).unwrap();
+            let good = a.providers[g].observation().unwrap().clone();
+            a.accept(
+                ProviderId::Gemini,
+                Feed::Failed("Antigravity CLI timed out".into()),
+            );
+            assert!(a.providers[g].observation().is_some());
+            assert_eq!(
+                a.providers[g].note.as_deref(),
+                Some("Antigravity CLI timed out")
+            );
+            // A new check clears the note; markers need the same reset twice.
+            let mut checked = good.clone();
+            checked.windows[0].semantics = aum_domain::CycleSemantics::Unknown;
+            let feed = |o: &aum_domain::Observation| Feed::Checked {
+                observation: o.clone(),
+                unavailable: vec!["Gemini · daily".into()],
+                untested: None,
+            };
+            a.accept(ProviderId::Gemini, feed(&checked));
+            let v = &a.providers[g];
+            assert_eq!(v.note, None);
+            assert_eq!(v.unavailable, ["Gemini · daily"]);
+            assert_eq!(
+                v.observation().unwrap().windows[0].semantics,
+                aum_domain::CycleSemantics::FixedDerived
+            );
+            let mut moved = checked.clone();
+            moved.windows[0].resets_at = moved.windows[0]
+                .resets_at
+                .map(|r| r.plus(Millis(aum_domain::HOUR.0)));
+            a.accept(ProviderId::Gemini, feed(&moved));
+            assert_eq!(
+                a.providers[g].observation().unwrap().windows[0].semantics,
+                aum_domain::CycleSemantics::Unknown,
+                "a moved reset hides the marker"
+            );
+            // Signed out: nothing of the old reading stays.
+            a.accept(
+                ProviderId::Gemini,
+                Feed::Unavailable("Sign in to Antigravity".into()),
+            );
+            assert!(a.providers[g].observation().is_none());
+            assert!(a.providers[g].unavailable.is_empty());
+            a.accept(ProviderId::Gemini, Feed::Failed("x".into()));
+            assert!(matches!(a.providers[g].feed, Feed::Unavailable(_)));
+            a.accept(ProviderId::Gemini, Feed::Ready(good));
             for n in SIZES {
                 a.perform(Action::Size(n));
                 let s = a.dpi() / 96.0;
@@ -4367,7 +4595,7 @@ mod interaction_tests {
                     rect.right - rect.left,
                     ((n as f32 + 2.0 * STACK_PAD) * s).round() as i32
                 );
-                for i in 0..2 {
+                for i in 0..a.providers.len() {
                     let (x, y) = ring_origin(i, a.ring_size);
                     assert_eq!(
                         a.hit(POINT {

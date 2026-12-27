@@ -1,5 +1,19 @@
 # Owner decisions
 
+## 2026-12-21 · Silent background refresh (I-016)
+
+The owner requires Windows background checks to preserve foreground focus and avoid visible consoles, including nested launches. Keep usage functionality and Windows Terminal settings unchanged. The [local fix](project/reviews/2026-12-21-I-016-silent-polling.md) documents the implementation and its compatibility limits.
+
+## 2026-12-17 · Gemini through Antigravity (P-008)
+
+Gemini is the next provider (owner P0). It is read from **Antigravity** (the owner uses the Antigravity VS Code extension; Gemini Code Assist was uninstalled) with its official `agy usage` command. It gets the **same UI and the same settings** as Claude and Codex, in **Steel Blue** (`#4682B4`). Claude Desktop parity (I-000b.1) is parked as incomplete.
+
+**Owner update for the local preview.** Skip G0 entirely and proceed directly to implementation in the [provider plan](project/handoffs/2026-12-17-P-008-gemini-provider-plan.md). Do not run a separate 24-hour observation before or alongside development. The owner will evaluate the built preview during normal use, without a scripted manual test. Keep automated checks and report unverified behavior. This supersedes the G0 recommendation in the [independent review](project/reviews/2026-12-17-P-008-astra.md). Merge and publication still require separate approval.
+
+## 2026-12-13 · Claude Desktop and standalone CLI parity
+
+The owner wants Claude Desktop and the standalone Claude Code CLI to have the same widget functions as the VS Code extension. A Desktop user should be able to monitor their subscription without installing VS Code. This is a product requirement. [Integration options and verification](PROVIDER_CAPABILITIES.md#claude-on-windows--2026-12-13) are under review. Q9 remains in force.
+
 ## 2026-12-13 · release v0.3.0
 
 The owner reviewed the elapsed markers ("looks good") and approved merging I-004e and publishing a new release. It is **v0.3.0**: a new feature on 0.x, published on GitHub Releases like v0.2.0.

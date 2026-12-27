@@ -1,5 +1,76 @@
 # Latest handover
 
+## 2026-12-27 · Claude · v0.4.0 packaged, exe files organized
+
+The owner asked to prepare the new release and tidy the exe files. Branch `chore/release-0.4.0`, cut from `fix/I-016-silent-polling` (d403bd8). Not merged, tagged, pushed or published.
+- `release\v0.4.0\` is built from fc2577d; checksum in [RELEASES.md](../release/RELEASES.md). `package.ps1` now builds in `target\package` and copies the new exe to the project folder, which had been left at v0.2.0.
+- Two superseded preview exes moved from `target\` to `release\archive\` (ignored by Git). The 2026-12-17 one is the former `.pre-silent` rollback copy named in the I-016 records.
+- Checks: fmt, clippy `-D warnings`, 77 workspace tests and the 4 opt-in tests (desktop, Claude, Codex, Gemini) pass. The packaged exe starts in demo mode.
+- The widget running at the time was the old preview inside `target\`; it was left running. `target\` is otherwise build cache; clearing it awaits the owner's answer.
+- Owner request: the package includes `Remove AI Usage Monitor.cmd` (source in `release\`). It deletes named files only, and folders only when empty. Tested with a fake LOCALAPPDATA: cancel, full removal with the widget running, other files kept, and refusal while a copy in another folder runs.
+- Found, not fixed: the widget crashes at exit (0xC000000D in ntdll) when closed with WM_CLOSE. v0.3.0 does too. Tray Quit was not tested.
+- Before publishing: independent review of I-016, owner approval, and a sanitized change from dev, because local P-008 commits contain personal usage values. That changes the commit, so rebuild with `package.ps1 -Force` and tag that commit.
+
+## 2026-12-21 · Codex · I-016 silent polling
+
+Local preview running on `fix/I-016-silent-polling`, last code commit `ef32adf`. [Resume here](handoffs/2026-12-21-I-016-silent-polling.md) for checks, rollback and pending review. The publication warning below still applies.
+
+## 2026-12-17 · Claude · I-016 Gemini provider implemented
+
+The owner approved I-016, cancelled G0 and chose decisions 1–5 (ring = Gemini Models, 15 min default, tray tooltip only, hidden without Antigravity, recoloured Antigravity mark with "Gm" fallback). Branch `feat/I-016-gemini-provider`, cut from dev and rebased onto `docs/p-008-gemini-feasibility` (e504ce2). No merge.
+- Commits: parser (94ab59d), launcher (cc24928), UI, settings and tray (99bf35e), visual fixes (5289f92, cc6f303), docs.
+- [Results](reviews/2026-12-17-I-016-results.md): how each review finding was addressed, the checks run, resources and limitations. A23 is added to ACCEPTANCE_CRITERIA. PROVIDER_CAPABILITIES and CHANGELOG (Unreleased) are updated.
+- Checks: fmt, clippy -D warnings and workspace tests pass. The ignored `demo_window_controls` and `installed_usage_report` tests pass. The live widget read the real weekly value.
+- Resources: the widget idles at 0 ms CPU over 60 s with a 24 MB working set. The CLI peaks at about 181 MB for 2–3 s per check.
+- Owner build: `target\x86_64-pc-windows-msvc\release\aum-widget-spike.exe`. Not packaged, signed or released. The owner's running v0.3.0 widget (separate exe) was left alone.
+- Next: owner feedback from everyday use. Merging, pushing or releasing needs separate approval. Before publication, prepare a sanitized change from dev, because local P-008 commits include personal usage values.
+- Untracked `assets/icons/` and `user_report_images/` untouched.
+
+## 2026-12-17 · Astra → Claude · I-016 local preview
+
+On `docs/p-008-gemini-feasibility`, previous checkpoint `58ee4db`. The owner assigned implementation to Claude and [cancelled G0](../DECISIONS.md). Updated the [plan](handoffs/2026-12-17-P-008-gemini-provider-plan.md), open questions, decisions and session records. Start G1–G5 on a feature branch from dev. Read the [review](reviews/2026-12-17-P-008-astra.md) here before switching. Its G0 recommendation is superseded.
+
+Deliver a local preview after automated checks. The owner will use it normally. No separate observation or manual test script. Report unverified behavior and preserve the safety checks. `git diff --check` passed. No provider calls, code changes or product tests in this handoff. Untracked `assets/icons/` and `user_report_images/` untouched. Merge, push and release need separate approval.
+
+## 2026-12-17 · Astra · P-008 plan review
+
+Reviewed Claude’s draft at `fb8390b` on `docs/p-008-gemini-feasibility` from `b112de9`. Added the [review and verification record](reviews/2026-12-17-P-008-astra.md) and updated the index, status, task ledger and handover. No owner decisions changed. The draft remains intact. Untracked owner folders `assets/icons/` and `user_report_images/` remain untouched.
+
+Both diff checks and 13 targeted offline tests passed. No live CLI, G0 or product changes. Await owner answers Q-G1–Q-G5. Recommend a bounded G0 only, then revisit the peak memory budget, account and age evidence, safe polling, real fullscreen detection and A23 before approving I-016 implementation. Review the personal usage details in earlier local commits and separate deferred I-000b.1 work before public integration. No merge or push.
+
+## 2026-12-17 · Claude · P-008 Gemini feasibility
+
+Owner P0: add Gemini next to Claude and Codex; research first, no code. Branch `docs/p-008-gemini-feasibility`, cut from `docs/i-000b-preview-cache-check` (b112de9), so it carries Astra's I-000b.1 commits and the deferral. Neither branch is merged or pushed.
+- [Findings](reviews/2026-12-17-gemini-feasibility.md): consumer Gemini plans left Gemini CLI on 2026-06-18 for Antigravity. `agy usage --output-format json` (1.5.22+) reports five-hour and weekly remaining per model group without an agent turn: the same pattern as Codex. The Gemini app has only a web usage page. Gemini CLI's `retrieveUserQuota` is a private OAuth endpoint, excluded like Claude's (Q9).
+- Update: the owner uses the **Antigravity VS Code extension** and uninstalled Gemini Code Assist. Claude ran `agy usage --output-format json` (CLI 1.6.0, managed by the extension) four times: 0 turns, 0 tokens, one weekly bucket, about 2.3 s and 192 MB peak per call, and one new log file per call. Details in the findings.
+- The owner pasted an offer from Antigravity's own agent to run the same probe and edit these files; Claude ran it instead. Avoid two agents editing this branch at once.
+- Owner decided: same UI and same settings as Claude and Codex, color Steel Blue `#4682B4`. Claude drafted the [provider plan](handoffs/2026-12-17-P-008-gemini-provider-plan.md): data source and safety stop, ring mapping, UI, mark (Antigravity's installed `img/logo.svg`, recolored at runtime, never stored in the repo), settings row, costs and log growth, steps G0–G5, A23, questions Q-G1–Q-G5.
+- Next: owner approves the plan and answers Q-G1–Q-G5; then G0 (24-hour observation, still no product code).
+
+## 2026-12-17 · Claude · Claude Desktop deferred
+
+The owner parked I-000b.1 (Claude Desktop and standalone CLI parity) as incomplete, for future development. State when parked:
+- A Desktop-only PC showed an old, stale reading, both periods "awaiting a fresh reading". So Desktop use never updated `.claude.json`, and Refresh found no extension `claude.exe`.
+- Test guide (kept locally, not published) for Step A (own account, Claude watches the usage entry) and Step B (clean AUMTest account) written; not run. Claude Desktop not installed here yet.
+- Known UI gap for later: the details say "Checks /usage: every 5 min" even when no client can refresh.
+- To resume: install Desktop, then run Step A from the local guide.
+
+## 2026-12-13 · Astra · I-000b.1 plan review
+
+Branch `docs/i-000b-preview-cache-check`, previous checkpoint 2bf1542. Owner clarified the affected PC uses Claude Desktop. The VS Code step below does not apply there. Added the requirement and decision, capability matrix, architecture, implementation plan, A22, open question and session records. No runtime change. Owner's untracked `assets/icons/` untouched.
+
+Reviewed [Anthropic documentation and Windows setups](../PROVIDER_CAPABILITIES.md#claude-on-windows--2026-12-13). `Get-Command claude -All` found no standalone command and `Get-AppxPackage -Name '*Claude*'` found no package here. No live Desktop or standalone tests, provider calls or product tests. `git diff --check` clean.
+
+Next, check Desktop Settings → Usage on a Desktop-only profile, then test the local Code tab separately. Await owner approval of the [plan](../IMPLEMENTATION_PLAN.md) including whether a CLI companion is acceptable if Desktop alone cannot refresh. Keep Q9 in force and report Desktop-only results separately.
+
+## 2026-12-13 · Astra · I-000b.1 preview support
+
+Local branch `docs/i-000b-preview-cache-check` from dev at 2611bc0. Updated STATUS, TASKS and HANDOVER only. No product or release decision. Untracked owner `assets/icons/` untouched.
+
+- Inspected `git show v0.1.0-preview:crates/aum-widget-spike/src/model.rs` and the matching `claude_refresh.rs`, provider discovery and cache parser at e863eb6. The widget reads the Windows profile's `.claude.json`. Background refresh requires the native x64 executable bundled with a numerically versioned VS Code or Insiders extension in its default location.
+- Local PowerShell checks found the bundled executable (2.1.346), profile file and usage entry. No live refresh or automated tests run. No second PC access. File presence alone cannot confirm a valid reading.
+- Next, check whether Claude Code in local Windows VS Code displays usage with `/usage`. Right-click the orange ring, choose Refresh Claude and reopen the menu after 15 seconds. Record only the status text. Never transfer account files. No approval pending for diagnosis.
+
 ## 2026-12-13 · Claude · release v0.3.0
 
 The owner reviewed the markers ("looks good") and approved release and publishing.

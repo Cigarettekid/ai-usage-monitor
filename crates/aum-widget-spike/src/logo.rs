@@ -2,7 +2,8 @@
 //!
 //! The repository never contains or redistributes these marks: the spike reads the
 //! SVG files that the official VS Code extensions already installed on this PC
-//! (Claude Code: `resources/claude-logo.svg`; Codex/ChatGPT: `resources/blossom-*.svg`).
+//! (Claude Code: `resources/claude-logo.svg`; Codex/ChatGPT: `resources/blossom-*.svg`;
+//! Antigravity: `img/logo.svg`, a `currentColor` mark recoloured Steel Blue in memory).
 //! Use beyond personal testing needs a trademark/rights decision (UI_DESIGN "licensed
 //! provider mark ... pending rights clearance"). When a file is missing, the ring
 //! falls back to a text monogram.
@@ -24,7 +25,12 @@ pub struct Logos {
     pub codex_on_dark: Option<ID2D1SvgDocument>,
     /// Black mark, for light surfaces.
     pub codex_on_light: Option<ID2D1SvgDocument>,
+    /// Antigravity mark in Steel Blue (owner decision 5).
+    pub gemini: Option<ID2D1SvgDocument>,
 }
+
+/// Steel Blue for the Antigravity mark (matches `paint::STEEL_BLUE`).
+const GEMINI_FILL: &str = "#4682B4";
 
 fn newest_extension(prefix: &str) -> Option<PathBuf> {
     let root = PathBuf::from(std::env::var_os("USERPROFILE")?)
@@ -70,12 +76,28 @@ fn sanitize(svg: &str) -> String {
     format!("{}{}{}", &svg[..start], tag, &svg[end..])
 }
 
+/// `currentColor` has no meaning outside a host page; give it a fixed colour.
+fn recolor(svg: &str, fill: &str) -> String {
+    svg.replace("currentColor", fill)
+}
+
 fn load_doc(dc5: &ID2D1DeviceContext5, path: PathBuf) -> Option<ID2D1SvgDocument> {
+    load_doc_with(dc5, path, None)
+}
+
+fn load_doc_with(
+    dc5: &ID2D1DeviceContext5,
+    path: PathBuf,
+    fill: Option<&str>,
+) -> Option<ID2D1SvgDocument> {
     if std::fs::metadata(&path).ok()?.len() > MAX_SVG {
         return None;
     }
     let text = std::fs::read_to_string(&path).ok()?;
-    let clean = sanitize(&text);
+    let mut clean = sanitize(&text);
+    if let Some(fill) = fill {
+        clean = recolor(&clean, fill);
+    }
     // SAFETY: in-memory stream over our own buffer; parsed by Direct2D.
     unsafe {
         let stream = SHCreateMemStream(Some(clean.as_bytes()))?;
@@ -96,6 +118,7 @@ pub fn load(dc: &ID2D1DeviceContext) -> Logos {
             claude: None,
             codex_on_dark: None,
             codex_on_light: None,
+            gemini: None,
         };
     };
     let claude = newest_extension("anthropic.claude-code-")
@@ -108,12 +131,24 @@ pub fn load(dc: &ID2D1DeviceContext) -> Logos {
             .and_then(|d| load_doc(&dc5, d.join("resources").join("blossom-white.svg"))),
         codex_on_light: codex
             .and_then(|d| load_doc(&dc5, d.join("resources").join("blossom-black.svg"))),
+        gemini: newest_extension("google.google-antigravity-")
+            .and_then(|d| load_doc_with(&dc5, d.join("img").join("logo.svg"), Some(GEMINI_FILL))),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::sanitize;
+    use super::{recolor, sanitize};
+
+    #[test]
+    fn antigravity_mark_is_recoloured() {
+        let s = r#"<svg viewBox="0 0 113 113" width="24" height="24" fill="currentColor"><path d="M0 0"/></svg>"#;
+        let out = recolor(&sanitize(s), "#4682B4");
+        assert_eq!(
+            out,
+            r##"<svg viewBox="0 0 113 113" fill="#4682B4"><path d="M0 0"/></svg>"##
+        );
+    }
 
     #[test]
     fn sanitize_removes_root_sizing_only() {

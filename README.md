@@ -1,6 +1,6 @@
 # AI Usage Monitor
 
-Windows widget for Codex and Claude Code. The current build is a native preview.
+Windows widget for Codex, Claude Code and Gemini (Antigravity). The current build is a native preview.
 
 ## Open the widget
 
@@ -13,9 +13,9 @@ Double-click **AI Usage Monitor.exe** in the project folder. The widget appears 
 - For sample data, run `& '.\AI Usage Monitor.exe' --demo` in PowerShell. Demo size changes are temporary.
 - To review motion, run `& '.\AI Usage Monitor.exe' --motion-demo` and right-click the tray icon → **Motion demo** for scenarios, Replay and Stop. It uses simulated data only. Windows **Animation effects** are off on this PC; the demo overrides that for review. For the live widget, right-click the tray icon → **Settings** → turn off **Follow Windows animations** to animate only this widget; other apps are unaffected.
 
-**Releases** are kept side by side, one folder per version: `release\v0.1.0-preview\`, later `release\v1.0.0\`, `release\v1.1.0\` and so on. Each holds the zip to share, its SHA-256 file and the unzipped app. To make a new one, bump `version` in [Cargo.toml](Cargo.toml) and run `powershell -File release\package.ps1` (add `-Label preview` for a pre-release). An existing version folder is never overwritten. [release/RELEASES.md](release/RELEASES.md) lists every release with its commit and checksum; the end-user guide is [release/README.txt](release/README.txt).
+**Releases** are kept side by side, one folder per version: `release\v0.1.0-preview\`, later `release\v1.0.0\`, `release\v1.1.0\` and so on. Each holds the zip to share, its SHA-256 file and the unzipped app. To make a new one, bump `version` in [Cargo.toml](Cargo.toml) and run `powershell -File release\package.ps1` (add `-Label preview` for a pre-release). The script also replaces **AI Usage Monitor.exe** in the project folder, so that copy is always the newest package. An existing version folder is never overwritten. [release/RELEASES.md](release/RELEASES.md) lists every release with its commit and checksum; the end-user guide is [release/README.txt](release/README.txt).
 
-Local binaries are excluded from Git. Run `cargo build --release --locked --target x86_64-pc-windows-msvc -p aum-widget-spike` in the project directory. Copy `target\x86_64-pc-windows-msvc\release\aum-widget-spike.exe` to the project root as `AI Usage Monitor.exe` after quitting the preview.
+Local binaries are excluded from Git. Run `cargo build --release --locked --target x86_64-pc-windows-msvc -p aum-widget-spike` in the project directory. Everything in `target\` is build cache, not a release. Superseded preview builds kept for rollback are in `release\archive\`.
 
 Start with [AGENTS.md](AGENTS.md) (Codex) or [CLAUDE.md](CLAUDE.md) (Claude Code), then [document index](docs/INDEX.md) and [current status](project/STATUS.md).
 

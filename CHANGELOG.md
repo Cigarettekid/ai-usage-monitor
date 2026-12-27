@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 (2026-12-27)
+Pre-1.0 release of the standalone widget. Unsigned. Package: `release\v0.4.0\`.
+- Windows usage checks suppress console windows and block nested CLI launches, including Antigravity's background updater. Interactive CLI updates are unaffected.
+- Gemini through Antigravity (I-016).
+  - A third ring in Steel Blue, shown when Antigravity is installed. It reads `agy usage` with no model request.
+  - The weekly limit is on the inner arc. The chip shows "Checked · N min", never Live.
+  - A failed check keeps the last reading, labeled.
+  - Refresh from the ring, the menu or on a schedule: default 15 min, same options as Claude and Codex.
+  - The tray tooltip gains a Gemini line.
+- `Remove AI Usage Monitor.cmd` in the package closes the widget and deletes the program and its settings after confirmation. It leaves any other files alone.
+- Packaging also updates `AI Usage Monitor.exe` in the project folder, so it always matches the newest package.
+
 ## 0.3.0 (2026-12-13)
 Pre-1.0 release of the standalone widget. Unsigned. Package: `release\v0.3.0\`.
 - Elapsed-time markers on both rings (I-004e): Radial tick (default), Small dot or Cutout, with an on/off switch and a preview in Settings → Appearance. They sweep from 12 o'clock together with the arcs at startup and on manual refresh, and move at minute boundaries.

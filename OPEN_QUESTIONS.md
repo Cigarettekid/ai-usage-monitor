@@ -6,6 +6,8 @@ Rounds 1–3 and Q15 are settled. [Owner decisions](DECISIONS.md) also cover pas
 
 | ID | Recommendation or evidence needed | When |
 |---|---|---|
+| P-008 | The owner cancelled G0. The [suggested preview choices](project/reviews/2026-12-17-P-008-astra.md#suggested-answers) cover group, interval, tray, visibility and mark. Evaluate these during normal use. | I-016 preview feedback |
+| I-000b.1 | If Desktop alone cannot refresh, may the widget offer a separately installed, signed-in Claude Code CLI for automatic refresh? Test Desktop independently first. | Before implementing the [client parity plan](IMPLEMENTATION_PLAN.md) |
 | P01 | Use accessible test tiers and synthetic variants per [provider qualification](PROVIDER_CAPABILITIES.md). Offer a manual display label for unknown plan. | Review with plan, qualify per release |
 | P03 | Foreground and shell signals for fullscreen, conservative suppression, automatic power saving plus manual override. | Review with UI and performance plan |
 | P04 | Default 75/90/100% consumed thresholds, configurable. Pace and reset rules require trusted windows. | Review with architecture |

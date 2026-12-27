@@ -17,6 +17,13 @@ Disposable probes kept outside `src/` and outside the repository. Uses the owner
 
 Report in `project/reviews/` with commands, environment versions, results, limitations and the feasibility implications. The owner and Astra review it together with the revised plan.
 
+## I-000b.1 · Claude client parity proposal
+
+1. Test the [Windows client matrix](PROVIDER_CAPABILITIES.md#claude-on-windows--2026-12-13) on isolated profiles. Start with Desktop alone. With widget scheduling set to Manual, compare the Claude detail before and after opening Settings → Usage. Wait for file events and reopen the widget once to check startup reading. Repeat separately with the local Code tab if it offers a usage command. Record only client version, mode, presence of windows, whether the reading advanced and whether values agreed. Do not submit prompts or collect account files.
+2. Test a native CLI alone via interactive `/usage`, then alongside Desktop on the same subscription. Verify command compatibility and no inference before any unattended refresh. If Desktop alone has no supported refresh, report that limitation separately and propose the CLI as a companion. Do not install clients automatically.
+3. After approval, extend the preview launcher behind the existing provider interface. Use trusted absolute native executable paths, validate publisher and qualified version, reject shell scripts and unrelated PATH matches. Use the same timeout, no persistence, no tools and neutral working directory. Keep one request in flight and respect I-004r cooldowns. Add actionable messages for missing client, missing reading, unchanged reading and failure.
+4. Exercise A22 and A18–A21, including a regression run with VS Code and an independent Codex schedule. Measure idle and refresh costs including helpers. No new resident service, webview or dependency proposed. Keep release claims specific to tested setups.
+
 ## I-000b · Claude client-cache behavior (owner Q10.3)
 
 Passive observation with a disposable watcher outside the repository. It records only `fetchedAtMs`, window percentages, `resets_at` and a salted account hash, on each file change. No credentials, no conversation content, no extra AI requests. The owner performs ordinary steps and notes the time:

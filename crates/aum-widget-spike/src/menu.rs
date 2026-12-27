@@ -96,6 +96,7 @@ impl Scenario {
 pub enum Action {
     RefreshClaude,
     RefreshCodex,
+    RefreshGemini,
     /// Refresh one provider from its ring menu and replay its launch reveal.
     RefreshRing(aum_domain::ProviderId),
     Simulate,
@@ -106,6 +107,7 @@ pub enum Action {
     Warn(crate::settings::WarnStyle),
     ClaudeEvery(crate::settings::Interval),
     CodexEvery(crate::settings::Interval),
+    GeminiEvery(crate::settings::Interval),
     /// Select the typed-minutes interval for a provider.
     Custom(aum_domain::ProviderId),
     /// −/+ on the typed minutes.
@@ -137,6 +139,7 @@ impl Action {
                 | Action::Warn(_)
                 | Action::ClaudeEvery(_)
                 | Action::CodexEvery(_)
+                | Action::GeminiEvery(_)
                 | Action::Custom(_)
                 | Action::Step(..)
                 | Action::Edit(_)

@@ -3,8 +3,8 @@
 //! Launch rules (SECURITY.md "Executable substitution"): absolute path to a native
 //! `codex.exe`, no shell, app-owned neutral working directory, allowlisted
 //! environment, no console window, stderr discarded, bounded line length, and the
-//! child is always reaped. Job-object containment and Authenticode verification are
-//! I-002 qualification items and are not implemented yet.
+//! child is always reaped. Windows checks use a single-process job.
+//! Authenticode verification remains an I-002 qualification item.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -44,6 +44,8 @@ const ENV_ALLOWLIST: &[&str] = &[
 
 pub struct ProcessTransport {
     child: Child,
+    #[cfg(windows)]
+    _job: std::os::windows::io::OwnedHandle,
     stdin: Option<ChildStdin>,
     lines: Receiver<std::io::Result<String>>,
     pub peak_line_bytes: usize,
@@ -76,11 +78,8 @@ impl ProcessTransport {
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            cmd.creation_flags(CREATE_NO_WINDOW);
-        }
+        let (mut child, _job) = crate::silent::spawn(&mut cmd, 0)?;
+        #[cfg(not(windows))]
         let mut child = cmd.spawn()?;
         let stdin = child.stdin.take();
         let stdout = child
@@ -102,6 +101,8 @@ impl ProcessTransport {
             })?;
         Ok(ProcessTransport {
             child,
+            #[cfg(windows)]
+            _job,
             stdin,
             lines: rx,
             peak_line_bytes: 0,

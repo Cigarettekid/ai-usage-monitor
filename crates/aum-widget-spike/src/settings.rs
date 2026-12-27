@@ -61,6 +61,18 @@ pub fn claude_interval_warning(i: Interval) -> Option<[&'static str; 2]> {
     }
 }
 
+/// Each Gemini check starts the Antigravity CLI (about 190 MB for 2–3 s), so the
+/// menu warns below 5 minutes. The default is 15 minutes (owner decision 2).
+pub fn gemini_interval_warning(i: Interval) -> Option<[&'static str; 2]> {
+    match i {
+        Interval::Minutes(m) if m < CLAUDE_WARN_BELOW => Some([
+            "⚠ Under 5 min starts the Antigravity CLI",
+            "very often (about 190 MB for 2–3 s each).",
+        ]),
+        _ => None,
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WarnStyle {
     EndCap,
@@ -125,9 +137,11 @@ impl MarkerStyle {
 pub struct Settings {
     pub claude_interval: Interval,
     pub codex_interval: Interval,
+    pub gemini_interval: Interval,
     /// Last typed minutes, used when "Custom" is selected.
     pub claude_custom: u32,
     pub codex_custom: u32,
+    pub gemini_custom: u32,
     pub edge_snap: bool,
     pub warn_style: WarnStyle,
     /// Consumed percentage at or above which the warning treatment shows.
@@ -147,8 +161,10 @@ impl Default for Settings {
         Self {
             claude_interval: Interval::Minutes(5),
             codex_interval: Interval::Minutes(5),
+            gemini_interval: Interval::Minutes(15),
             claude_custom: 30,
             codex_custom: 30,
+            gemini_custom: 30,
             edge_snap: true,
             warn_style: WarnStyle::EndCap,
             warn_at: 90.0,
@@ -181,6 +197,14 @@ impl Settings {
                         s.claude_custom = clamp_minutes(m);
                     }
                 }
+                "gemini_interval" => {
+                    s.gemini_interval = Interval::parse(v).unwrap_or(s.gemini_interval)
+                }
+                "gemini_custom" => {
+                    if let Ok(m) = v.parse::<u32>() {
+                        s.gemini_custom = clamp_minutes(m);
+                    }
+                }
                 "codex_custom" => {
                     if let Ok(m) = v.parse::<u32>() {
                         s.codex_custom = clamp_minutes(m);
@@ -208,7 +232,7 @@ impl Settings {
 
     pub fn serialize(&self) -> String {
         format!(
-            "claude_interval={}\ncodex_interval={}\nclaude_custom={}\ncodex_custom={}\nedge_snap={}\nwarning_style={}\nwarning_at={}\nmotion={}\nlow_resource={}\nfollow_windows={}\nelapsed_markers={}\nmarker_style={}\n",
+            "claude_interval={}\ncodex_interval={}\nclaude_custom={}\ncodex_custom={}\nedge_snap={}\nwarning_style={}\nwarning_at={}\nmotion={}\nlow_resource={}\nfollow_windows={}\nelapsed_markers={}\nmarker_style={}\ngemini_interval={}\ngemini_custom={}\n",
             self.claude_interval.key(),
             self.codex_interval.key(),
             self.claude_custom,
@@ -221,6 +245,8 @@ impl Settings {
             self.follow_windows as u8,
             self.show_markers as u8,
             self.marker_style.key(),
+            self.gemini_interval.key(),
+            self.gemini_custom,
         )
     }
 
@@ -258,6 +284,7 @@ mod tests {
         let s = Settings::default();
         assert_eq!(s.claude_interval, Interval::Minutes(5));
         assert_eq!(s.codex_interval, Interval::Minutes(5));
+        assert_eq!(s.gemini_interval, Interval::Minutes(15));
         assert!(s.edge_snap);
         assert_eq!(s.motion, MotionMode::Full);
         assert_eq!(s.warn_style, WarnStyle::EndCap);
@@ -273,8 +300,10 @@ mod tests {
         let s = Settings {
             claude_interval: Interval::Manual,
             codex_interval: Interval::Minutes(7),
+            gemini_interval: Interval::Manual,
             claude_custom: 45,
             codex_custom: 7,
+            gemini_custom: 60,
             edge_snap: false,
             warn_style: WarnStyle::FullArc,
             warn_at: 85.0,
@@ -299,6 +328,18 @@ mod tests {
         assert_eq!(
             Settings::parse("marker_style=spiral\n").marker_style,
             MarkerStyle::Tick
+        );
+    }
+
+    #[test]
+    fn short_gemini_intervals_warn() {
+        assert!(gemini_interval_warning(Interval::Minutes(4)).is_some());
+        assert!(gemini_interval_warning(Interval::Minutes(5)).is_none());
+        assert!(gemini_interval_warning(Interval::Manual).is_none());
+        // Existing settings files without Gemini keys get the 15 min default.
+        assert_eq!(
+            Settings::parse("claude_interval=5\n").gemini_interval,
+            Interval::Minutes(15)
         );
     }
 

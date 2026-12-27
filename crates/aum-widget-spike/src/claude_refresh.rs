@@ -1,6 +1,5 @@
 //! Run the installed Claude Code client's local /usage command, without a terminal.
 //! The client owns the cache. Never manufacture a new fetch time on command exit.
-use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -54,7 +53,7 @@ pub fn run() -> std::io::Result<bool> {
             "/usage",
         ])
         .current_dir(dir)
-        .creation_flags(0x08000000) // CREATE_NO_WINDOW
+        .env("DISABLE_AUTOUPDATER", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -67,7 +66,7 @@ pub fn run() -> std::io::Result<bool> {
     ] {
         command.env_remove(key);
     }
-    let mut child = command.spawn()?;
+    let (mut child, _job) = aum_providers::silent::spawn(&mut command, 0)?;
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(15) {
         if let Some(status) = child.try_wait()? {

@@ -1,6 +1,6 @@
 # Releases
 
-Each release is stored locally in its own folder, `release\<tag>\`, made by `release\package.ps1` (see the script header). The folders hold the shareable zip, its SHA-256 file and the unzipped app; they are not in Git. This table is the record: tag, build date, source commit and zip SHA-256.
+Each release is stored locally in its own folder, `release\<tag>\`, made by `release\package.ps1` (see the script header). The folders hold the shareable zip, its SHA-256 file and the unzipped app; they are not in Git. Superseded preview builds, never released, are in `release\archive\`. This table is the record: tag, build date, source commit and zip SHA-256.
 
 | Tag | Date | Commit | Zip SHA-256 |
 |---|---|---|---|

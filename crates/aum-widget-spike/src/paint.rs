@@ -54,6 +54,8 @@ pub struct Theme {
 /// Provider brand colors: Claude orange and OpenAI green.
 pub const CLAUDE_ORANGE: D2D1_COLOR_F = hex(0xD97757, 1.0);
 pub const OPENAI_GREEN: D2D1_COLOR_F = hex(0x10A37F, 1.0);
+/// Antigravity's main colour (owner decision, I-016).
+pub const STEEL_BLUE: D2D1_COLOR_F = hex(0x4682B4, 1.0);
 
 const fn hex(rgb: u32, a: f32) -> D2D1_COLOR_F {
     D2D1_COLOR_F {
@@ -72,6 +74,7 @@ pub fn provider_color(p: ProviderId) -> D2D1_COLOR_F {
     match p {
         ProviderId::Claude => CLAUDE_ORANGE,
         ProviderId::Codex => OPENAI_GREEN,
+        ProviderId::Gemini => STEEL_BLUE,
     }
 }
 
@@ -408,6 +411,7 @@ pub fn logo_for<'a>(logos: &'a Logos, p: ProviderId, t: &Theme) -> Option<&'a ID
                 logos.codex_on_light.as_ref()
             }
         }
+        ProviderId::Gemini => logos.gemini.as_ref(),
     }
 }
 
@@ -520,6 +524,7 @@ pub fn monogram(p: ProviderId) -> &'static str {
     match p {
         ProviderId::Claude => "Cl",
         ProviderId::Codex => "Cx",
+        ProviderId::Gemini => "Gm",
     }
 }
 
@@ -854,7 +859,7 @@ fn layout(ctx: Option<(&Painter, &Theme, &Logos)>, spec: &PopupSpec) -> f32 {
 
     if let Feed::Ready(o) = &v.feed {
         let rows = model::rows(o, now);
-        if rows.is_empty() {
+        if rows.is_empty() && v.unavailable.is_empty() {
             y += 12.0;
             draw(&|p, t, _| {
                 p.text(
@@ -935,6 +940,23 @@ fn layout(ctx: Option<(&Painter, &Theme, &Logos)>, spec: &PopupSpec) -> f32 {
                 });
                 y += 18.0;
             }
+        }
+        // Listed by the provider without a usable value: named, never drawn as 0%.
+        for label in &v.unavailable {
+            y += 20.0;
+            draw(&|p, t, _| {
+                p.text(
+                    label,
+                    rect(x0, y, inner_w * 0.6, 20.0),
+                    &TextStyle::new(14.0, t.text).semibold(),
+                );
+                p.text(
+                    "Unavailable",
+                    rect(x0 + inner_w * 0.4, y, inner_w * 0.6, 20.0),
+                    &TextStyle::new(14.0, t.muted()).right(),
+                );
+            });
+            y += 20.0;
         }
     }
 
